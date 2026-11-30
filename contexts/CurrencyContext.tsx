@@ -13,9 +13,13 @@ import {
   type UsdTotal,
 } from '@/lib/currency';
 
+export type GatewayKey = 'razorpay' | 'paypal' | 'cashfree' | 'payu';
+
 interface CurrencyValue {
   /** Currency the current visitor should see. */
   currency: CurrencyCode;
+  /** Gateway the pay button will open (PayPal for USD, admin's ₹ gateway otherwise). */
+  gateway: GatewayKey;
   /** True when the visitor is outside India (USD + taxes/fees apply). */
   isInternational: boolean;
   config: PricingConfig;
@@ -31,6 +35,7 @@ interface CurrencyValue {
 
 const CurrencyContext = createContext<CurrencyValue>({
   currency: 'INR',
+  gateway: 'razorpay',
   isInternational: false,
   config: DEFAULT_PRICING,
   format: (priceInr) => formatPrice(priceInr),
@@ -42,6 +47,7 @@ const CurrencyContext = createContext<CurrencyValue>({
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrency] = useState<CurrencyCode>('INR');
+  const [gateway, setGateway] = useState<GatewayKey>('razorpay');
   const [config, setConfig] = useState<PricingConfig>(DEFAULT_PRICING);
 
   useEffect(() => {
@@ -51,10 +57,13 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     const url = override ? `/api/pricing?currency=${encodeURIComponent(override)}` : '/api/pricing';
     fetch(url)
       .then((response) => response.json())
-      .then((data: { currency?: CurrencyCode; pricing?: PricingConfig }) => {
+      .then((data: { currency?: CurrencyCode; pricing?: PricingConfig; gateway?: GatewayKey }) => {
         if (cancelled) return;
         if (data.currency === 'USD' || data.currency === 'INR') setCurrency(data.currency);
         if (data.pricing) setConfig({ ...DEFAULT_PRICING, ...data.pricing });
+        if (data.gateway === 'razorpay' || data.gateway === 'paypal' || data.gateway === 'cashfree' || data.gateway === 'payu') {
+          setGateway(data.gateway);
+        }
       })
       .catch(() => {
         /* Keep the safe INR defaults. */
@@ -68,6 +77,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     const isInternational = currency === 'USD';
     return {
       currency,
+      gateway: isInternational ? 'paypal' : gateway,
       isInternational,
       config,
       format: (priceInr, priceUsd) => {
@@ -85,7 +95,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       usdPrice: (priceInr, priceUsd) => resourceUsdPrice(priceInr, priceUsd, config),
       total: (subtotalUsd) => usdTotal(subtotalUsd, config),
     };
-  }, [currency, config]);
+  }, [currency, config, gateway]);
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
 }

@@ -3,6 +3,7 @@ import GoogleProvider from 'next-auth/providers/google';
 import connectDB from '@/lib/db/mongodb';
 import User from '@/models/User';
 import { getClientIP, getCountryFromIP } from '@/lib/geoLocation';
+import { createAdminNotification } from '@/lib/notifications';
 
 const authOptions = {
   providers: [
@@ -54,6 +55,14 @@ const authOptions = {
             googleDriveConnected: false,
           });
           console.log('New user created successfully:', newUser.email);
+          // Admin bell: every new sign-up with its email so the admin can see
+          // who registered and open the profile in one click.
+          await createAdminNotification({
+            type: 'new_user',
+            title: 'New user registered',
+            message: `${newUser.name || 'New user'} signed up with ${newUser.email}`,
+            link: `/admin/users/${newUser._id.toString()}`,
+          });
           // Store user data in the JWT token
           user.id = newUser._id.toString();
           user.role = newUser.role;

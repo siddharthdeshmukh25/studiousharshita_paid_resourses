@@ -9,6 +9,7 @@ interface INotification {
     | 'new_contact'
     | 'new_collab'
     | 'capture_failed'
+    | 'new_user'
     | 'system';
   title: string;
   message: string;
@@ -29,6 +30,7 @@ const NotificationSchema = new Schema<INotification>(
         'new_contact',
         'new_collab',
         'capture_failed',
+        'new_user',
         'system',
       ],
       required: true,

@@ -8,6 +8,7 @@ import Footer from '@/components/layout/Footer';
 import ResourceCard from '@/components/resource/ResourceCard';
 import { ExternalLink, Package, Calendar } from 'lucide-react';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import UserNotificationsCard from '@/components/user/UserNotificationsCard';
 
 interface PurchasedResource {
   _id: string;
@@ -92,6 +93,8 @@ export default function DashboardPage() {
               Welcome back, {session?.user?.name || session?.user?.email}! Here are your purchased resources.
             </p>
           </div>
+
+          <UserNotificationsCard />
 
           {error && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">

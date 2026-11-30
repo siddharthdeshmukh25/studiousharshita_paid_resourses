@@ -5,6 +5,7 @@ import connectDB from '@/lib/db/mongodb';
 import ResourceAnalytics from '@/models/ResourceAnalytics';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { getCountryFromIP } from '@/lib/geoLocation';
 
 // Helper function to detect device type
 function detectDeviceType(userAgent: string): 'mobile' | 'tablet' | 'desktop' | 'other' {
@@ -92,23 +93,22 @@ function determineTrafficSource(referrer: string, urlParams: URLSearchParams): '
   return 'other';
 }
 
-// Helper function to get location from IP (basic implementation)
-async function getLocationFromIP(ip: string): Promise<{ country?: string; city?: string; region?: string } | undefined> {
-  try {
-    // Using a free IP geolocation service
-    const response = await fetch(`https://ipapi.co/${ip}/json/`);
-    if (response.ok) {
-      const data = await response.json();
-      return {
-        country: data.country_name || undefined,
-        city: data.city || undefined,
-        region: data.region || undefined
-      };
-    }
-  } catch (error) {
-    console.error('Error getting location:', error);
-  }
-  return undefined;
+// Country straight from the CDN/proxy headers: instant and not rate limited.
+function countryFromHeaders(request: NextRequest): string | undefined {
+  const raw = request.headers.get('cf-ipcountry') || request.headers.get('x-vercel-ip-country') || '';
+  const code = raw.trim().toUpperCase();
+  // XX = unknown, T1 = Tor: not real countries
+  if (!/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') return undefined;
+  return code;
+}
+
+// x-forwarded-for may be a list and private IPs cannot be geolocated.
+function clientIpFrom(request: NextRequest): string | undefined {
+  const raw = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '';
+  const ip = raw.split(',')[0].trim();
+  if (!ip || ip === 'unknown' || ip === '::1') return undefined;
+  if (/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) return undefined;
+  return ip;
 }
 
 export async function POST(request: NextRequest) {
@@ -142,19 +142,18 @@ export async function POST(request: NextRequest) {
     const browser = detectBrowser(userAgent);
     const os = detectOS(userAgent);
     
-    // Get IP address for location
-    const ip = request.headers.get('x-forwarded-for') || 
-               request.headers.get('x-real-ip') || 
-               'unknown';
-    
-    // Get location (async, don't block)
+    // Country from CDN headers first, then IP geolocation as a fallback
     let location;
-    if (ip !== 'unknown') {
-      try {
-        location = await getLocationFromIP(ip);
-      } catch (error) {
-        console.error('Location detection failed:', error);
-      }
+    const headerCountry = countryFromHeaders(request);
+    const ip = clientIpFrom(request);
+
+    if (headerCountry) {
+      location = { country: headerCountry };
+    } else if (ip) {
+      // Shared helper: two providers, a timeout and a 24h cache per IP, so a
+      // rate-limited lookup cannot leave visits without a country.
+      const ipCountry = await getCountryFromIP(ip);
+      if (ipCountry) location = { country: ipCountry };
     }
     
     // Determine traffic source

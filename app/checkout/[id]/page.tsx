@@ -13,8 +13,6 @@ import { SITE_NAME } from '@/lib/site';
 import {
   Lock,
   Shield,
-  Zap,
-  RefreshCw,
   LifeBuoy,
   Loader2,
   IndianRupee,
@@ -26,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import GatewayBadge from '@/components/payment/GatewayBadge';
 
 interface Resource {
   _id: string;
@@ -79,7 +78,7 @@ function CheckoutPageContent() {
   const [couponsLoading, setCouponsLoading] = useState(false);
   const { toast } = useToast();
   // ₹ inside India, $ (with tax + fees) everywhere else.
-  const { isInternational, config, usdPrice, total } = useCurrency();
+  const { isInternational, config, usdPrice, total, gateway } = useCurrency();
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -403,11 +402,13 @@ function CheckoutPageContent() {
                     <Shield className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-base font-semibold text-[#1A1A1A]">Secure online payment</p>
+                    <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-[#1A1A1A]">
+                      Secure online payment <GatewayBadge gateway={gateway} />
+                    </p>
                     <p className="text-sm text-[#6B6257]">
                       {isInternational
-                        ? 'PayPal — pay securely in USD with your PayPal balance or card.'
-                        : 'UPI, cards, net banking & wallets — processed by our payment partner.'}
+                        ? 'Pay in USD with your PayPal balance or card — tax and fees already included above.'
+                        : 'UPI, cards, net banking & wallets — processed securely by the gateway shown above.'}
                     </p>
                   </div>
                 </div>
@@ -439,14 +440,18 @@ function CheckoutPageContent() {
                       </>
                     ) : (
                       <>
-                        <Lock className="h-5 w-5" />
+                        <GatewayBadge gateway={gateway} />
                         <span>Pay {isInternational ? formatUsd(usdBreakdown.total) : formatPrice(finalAmount)}</span>
                       </>
                     )}
                   </button>
                 </div>
 
-                <p className="mt-4 text-sm text-[#6B6257] text-center leading-relaxed">
+                <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-[#6B6257]">
+                  <BadgeCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Invoice and receipt reach your email right after payment
+                </p>
+                <p className="mt-2 text-sm text-[#6B6257] text-center leading-relaxed">
                   By completing this purchase you agree to our{' '}
                   <a href="/terms-of-service" className="text-[var(--accent)] hover:underline">Terms of Service</a> and{' '}
                   <a href="/refund-policy" className="text-[var(--accent)] hover:underline">Refund Policy</a>.
@@ -459,6 +464,7 @@ function CheckoutPageContent() {
               <section className="bg-[#FFFDF8] rounded-2xl border border-[var(--line)] shadow-sm overflow-hidden">
                 <div className="px-6 py-5 border-b border-[var(--line)]">
                   <h2 className="text-lg font-semibold text-[#1A1A1A]">Price summary</h2>
+                  <p className="mt-1 text-xs text-[#6B6257]">Every charge is listed — nothing extra at payment.</p>
                 </div>
                 <div className="p-6 space-y-3">
                   <div className="flex items-center justify-between text-base">
@@ -467,10 +473,10 @@ function CheckoutPageContent() {
                       {isInternational ? formatUsd(usdPrice(originalAmount, resource.priceUsd)) : formatPrice(originalAmount)}
                     </span>
                   </div>
-                  {resource.discount && resource.discount > 0 && (
+                  {Boolean(resource.discount && resource.discount > 0) && (
                     <div className="flex items-center justify-between text-base">
                       <span className="text-[#6B6257]">Item discount</span>
-                      <span className="font-semibold text-red-600">−{Math.round(resource.discount)}%</span>
+                      <span className="font-semibold text-red-600">−{Math.round(resource.discount || 0)}%</span>
                     </div>
                   )}
                   {couponDiscount && (
@@ -481,15 +487,23 @@ function CheckoutPageContent() {
                   )}
                   {isInternational && usdBreakdown.tax > 0 && (
                     <div className="flex items-center justify-between text-base">
-                      <span className="text-[#6B6257]">Tax ({config.taxPercent}%)</span>
+                      <span className="text-[#6B6257]">Tax · {config.taxPercent}%</span>
                       <span className="font-medium text-[#1A1A1A]">{formatUsd(usdBreakdown.tax)}</span>
                     </div>
                   )}
                   {isInternational && usdBreakdown.fee > 0 && (
                     <div className="flex items-center justify-between text-base">
-                      <span className="text-[#6B6257]">Service fee</span>
+                      <span className="text-[#6B6257]">
+                        Service fee{config.feePercent ? ` · ${config.feePercent}%` : ''}
+                        {config.feeFixedUsd ? ` + ${formatUsd(config.feeFixedUsd)}` : ''}
+                      </span>
                       <span className="font-medium text-[#1A1A1A]">{formatUsd(usdBreakdown.fee)}</span>
                     </div>
+                  )}
+                  {!isInternational && (
+                    <p className="text-[11px] leading-relaxed text-[#6B6257]">
+                      Prices include applicable taxes. No extra fee is added at payment.
+                    </p>
                   )}
                   <div className="border-t border-[var(--line)] pt-3 flex items-center justify-between">
                     <span className="text-base font-semibold text-[#1A1A1A]">Total payable</span>
@@ -500,68 +514,7 @@ function CheckoutPageContent() {
                 </div>
               </section>
 
-              {/* Trust badges */}
-              <section className="bg-[#FFFDF8] rounded-2xl border border-[var(--line)] shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-[#1A1A1A] mb-4 flex items-center gap-2">
-                  <BadgeCheck className="h-5 w-5 text-[var(--accent)]" />
-                  Why buy with us
-                </h2>
-                <ul className="space-y-4">
-                  <li className="flex items-start gap-3">
-                    <Shield className="h-5 w-5 text-[var(--accent)] mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-base font-medium text-[#1A1A1A]">Secure payments</p>
-                      <p className="text-sm text-[#6B6257]">256-bit encrypted transactions via trusted gateways.</p>
-                    </div>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <Zap className="h-5 w-5 text-[var(--accent)] mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-base font-medium text-[#1A1A1A]">Instant access</p>
-                      <p className="text-sm text-[#6B6257]">Your resource unlocks in your dashboard right after payment.</p>
-                    </div>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <RefreshCw className="h-5 w-5 text-[var(--accent)] mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-base font-medium text-[#1A1A1A]">Refund policy</p>
-                      <p className="text-sm text-[#6B6257]">Clear, fair refund terms for digital products.</p>
-                    </div>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <LifeBuoy className="h-5 w-5 text-[var(--accent)] mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-base font-medium text-[#1A1A1A]">24×7 support</p>
-                      <p className="text-sm text-[#6B6257]">Raise a support ticket any time — we reply within 24-48 hours.</p>
-                    </div>
-                  </li>
-                </ul>
-              </section>
-
-              {/* Business info */}
-              <section className="bg-[#FFFDF8] rounded-2xl border border-[var(--line)] shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-[#1A1A1A] mb-4">Business information</h2>
-                <dl className="space-y-3 text-base">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-[#6B6257]">Legal entity</dt>
-                    <dd className="font-medium text-[#1A1A1A] text-right">Harshita Pravinbhai Soni</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-[#6B6257]">Business type</dt>
-                    <dd className="font-medium text-[#1A1A1A] text-right">Educational digital resources</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-[#6B6257]">Support</dt>
-                    <dd className="font-medium text-[#1A1A1A] text-right">
-                      <a href="mailto:support@studiousharshita.com" className="text-[var(--accent)] hover:underline">
-                        support@studiousharshita.com
-                      </a>
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <p className="text-sm text-[#6B6257] flex items-center gap-2 justify-center">
+                            <p className="text-sm text-[#6B6257] flex items-center gap-2 justify-center">
                 {isInternational ? <Globe className="h-4 w-4" /> : <IndianRupee className="h-4 w-4" />}
                 {isInternational
                   ? 'Prices shown in USD ($), charged through PayPal. Tax and fees are listed above.'

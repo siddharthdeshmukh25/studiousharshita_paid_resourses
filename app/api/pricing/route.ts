@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import connectDB from '@/lib/db/mongodb';
+import PaymentSettings from '@/models/PaymentSettings';
 import { getClientIP, getCountryFromIP } from '@/lib/geoLocation';
 import { getPricingConfig } from '@/lib/pricing-server';
 import type { CurrencyCode } from '@/lib/currency';
@@ -28,8 +30,19 @@ export async function GET(request: NextRequest) {
 
   const pricing = await getPricingConfig();
 
+  // Which gateway the ₹ button will open, so the pay button can show the right
+  // brand (Razorpay / Cashfree / PayU). International visitors always use PayPal.
+  let gateway = 'razorpay';
+  try {
+    await connectDB();
+    const settings = await PaymentSettings.findOne().select('gateway').lean();
+    if (settings?.gateway) gateway = settings.gateway;
+  } catch {
+    /* keep the default brand */
+  }
+
   return NextResponse.json(
-    { currency, country, pricing },
+    { currency, country, pricing, gateway: currency === 'USD' ? 'paypal' : gateway },
     { headers: { 'Cache-Control': 'no-store' } }
   );
 }

@@ -9,6 +9,7 @@ export type NotificationType =
   | 'new_contact'
   | 'new_collab'
   | 'capture_failed'
+  | 'new_user'
   | 'system';
 
 export interface AdminNotificationInput {

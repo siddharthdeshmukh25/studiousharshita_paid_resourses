@@ -22,6 +22,7 @@ const TYPE_ICON_CLASS: Record<string, string> = {
   new_contact: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
   new_collab: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
   capture_failed: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  new_user: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
   system: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
 };
 
@@ -206,7 +207,13 @@ export default function AdminNavbar() {
                         }`}
                       >
                         <span className={`mt-0.5 grid h-6 w-6 flex-shrink-0 place-items-center rounded-full text-[10px] font-bold uppercase sm:h-7 sm:w-7 ${TYPE_ICON_CLASS[notification.type] || TYPE_ICON_CLASS.system}`}>
-                          {notification.type === 'new_order' ? '₹' : notification.type.includes('ticket') || notification.type.includes('contact') ? '!' : '•'}
+                          {notification.type === 'new_order'
+                            ? '₹'
+                            : notification.type === 'new_user'
+                              ? '+'
+                              : notification.type.includes('ticket') || notification.type.includes('contact')
+                                ? '!'
+                                : '•'}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-xs font-semibold text-gray-900 dark:text-gray-100 truncate sm:text-sm">

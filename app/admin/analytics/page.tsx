@@ -1,127 +1,101 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Eye, Users, Globe2, MousePointer2, MapPin } from 'lucide-react';
+import {
+  BarChart3,
+  CalendarDays,
+  ChevronDown,
+  Clock,
+  Eye,
+  Globe2,
+  MousePointer2,
+  RefreshCw,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { countryName } from '@/lib/countries';
 import KPICard from '@/components/admin/KPICard';
+import TrendChart from '@/components/admin/analytics/TrendChart';
+import VisitCalendar, { type DayStats } from '@/components/admin/analytics/VisitCalendar';
+import ActivitySquares from '@/components/admin/analytics/ActivitySquares';
+import WorldVisitorMap, { type CountryVisitors } from '@/components/admin/analytics/WorldVisitorMap';
+import CountryList from '@/components/admin/analytics/CountryList';
 
-type Stats = { totalUsers: number };
-type Metric = { totalOpens: number; uniqueUsers: number; buyers: number };
-type Daily = { day: string; eventType: string; count: number };
-type Country = { country: string; events: number; users: number };
+type RangeKey = '1d' | '7d' | '30d' | '90d' | '365d';
+type Totals = { views: number; visitors: number; actions: number };
 type Breakdown = { label: string; value: number };
-type Analytics = { metrics: Record<string, Metric>; dailyActivity: Daily[]; countries: Country[]; devices: Breakdown[]; sources: Breakdown[] };
-type LocationData = {
-  countryStats: { country: string; userCount: number }[];
-  totalUsers: number;
-  actionStats: { action: string; count: number }[];
-  recentActivity: any[];
-  countryAnalytics: { country: string; count: number }[];
+type Overview = {
+  success: boolean;
+  generatedAt: string;
+  range: { key: RangeKey; days: number; from: string; to: string };
+  today: string;
+  monthRange: { from: string; to: string };
+  selectedDay: string | null;
+  kpis: {
+    today: Totals;
+    week: Totals;
+    month: Totals;
+    allTimeViews: number;
+    registeredSessions: { today: number; week: number };
+  };
+  daily: { day: string; views: number; visitors: number; actions: number }[];
+  countries: CountryVisitors[];
+  devices: Breakdown[];
+  sources: Breakdown[];
+  hourly: { hour: number; count: number }[];
+  dayDetail:
+    | (Totals & {
+        date: string;
+        countries: CountryVisitors[];
+        devices: Breakdown[];
+        sources: Breakdown[];
+        hourly: { hour: number; count: number }[];
+      })
+    | null;
 };
 
-const formatDay = (day: string) => new Intl.DateTimeFormat('en-IN', { weekday: 'short' }).format(new Date(`${day}T00:00:00`));
+const RANGES: { key: RangeKey; label: string }[] = [
+  { key: '1d', label: 'Today' },
+  { key: '7d', label: '7 days' },
+  { key: '30d', label: '30 days' },
+  { key: '90d', label: '90 days' },
+  { key: '365d', label: '1 year' },
+];
+
+const prettyDay = (day: string) => {
+  if (!day) return '—';
+  const date = new Date(`${day}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    .format(date);
+};
+
 const label = (value: string) => value.replaceAll('_', ' ');
 
-function LineGraph({ data }: { data: { label: string; views: number; actions: number }[] }) {
-  const max = Math.max(1, ...data.flatMap((item) => [item.views, item.actions]));
-  const points = (key: 'views' | 'actions') => data.map((item, index) => `${(index / Math.max(1, data.length - 1)) * 100},${92 - (item[key] / max) * 72}`).join(' ');
-  return (
-    <div className="h-[245px] pt-3">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[205px] w-full overflow-visible">
-        <defs>
-          <linearGradient id="analyticsFill" x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="#60A5FA" stopOpacity=".24"/>
-            <stop offset="1" stopColor="#60A5FA" stopOpacity="0"/>
-          </linearGradient>
-        </defs>
-        {[20, 44, 68, 92].map((y) => (
-          <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth=".35" />
-        ))}
-        <polygon points={`0,92 ${points('views')} 100,92`} fill="url(#analyticsFill)"/>
-        <polyline points={points('views')} fill="none" stroke="#60A5FA" strokeWidth="1.35" vectorEffect="non-scaling-stroke"/>
-        <polyline points={points('actions')} fill="none" stroke="#76a9fa" strokeWidth="1.15" strokeDasharray="4 3" vectorEffect="non-scaling-stroke"/>
-        {data.map((item, index) => (
-          <circle key={`${item.label}-${index}`} cx={(index / Math.max(1, data.length - 1)) * 100} cy={92 - (item.views / max) * 72} r="1.3" fill="#60A5FA" vectorEffect="non-scaling-stroke" />
-        ))}
-      </svg>
-      <div className="flex justify-between text-[11px] text-slate-400">
-        {data.map((item, index) => <span key={`${item.label}-${index}`}>{item.label}</span>)}
-      </div>
-    </div>
-  );
-}
+const shortDay = (day: string) => {
+  if (!day) return '—';
+  const date = new Date(`${day}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(date);
+};
 
-function WorldMap({ countries, locationData }: { countries: Country[]; locationData?: LocationData }) {
-  const countryMap: Record<string, [number, number]> = {
-    'IN': [72, 45], // India
-    'US': [25, 36], // USA
-    'GB': [45, 31], // UK
-    'DE': [52, 38], // Germany
-    'AU': [82, 75], // Australia
-    'CA': [25, 25], // Canada
-    'BR': [36, 65], // Brazil
-    'JP': [85, 35], // Japan
-    'FR': [48, 35], // France
-    'RU': [65, 25], // Russia
-  };
-  
-  const max = Math.max(1, ...countries.map((item) => item.events), ...(locationData?.countryStats.map((item) => item.userCount) || [1]));
-  
-  // Combine existing countries with location data
-  const allCountries = locationData?.countryStats.map((item) => ({
-    country: item.country,
-    events: item.userCount,
-    users: item.userCount,
-  })) || countries;
-  
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900">
-      <svg viewBox="0 0 1000 470" className="h-[270px] w-full" aria-label="World visitor map">
-        <g fill="none" stroke="currentColor" className="text-slate-300 dark:text-white/15" strokeWidth="2">
-          <path d="M75 96l112-41 83 23 15 61-54 35-37 82-72 2-30-67-55-31z"/>
-          <path d="M257 278l67 22 38 87-26 68-40-13-11-63-46-53z"/>
-          <path d="M426 89l85-34 83 31 15 58-52 25-51-16-53 49-63-23 10-54z"/>
-          <path d="M518 202l88-22 81 56-25 126-68 57-61-72z"/>
-          <path d="M654 128l133-35 114 45-4 89-78 25-52-38-87 11z"/>
-          <path d="M810 266l94 7 33 61-44 49-89-32z"/>
-        </g>
-        {allCountries.slice(0, 10).map((country, index) => {
-          const coords = countryMap[country.country];
-          if (!coords) return null;
-          const [x, y] = coords;
-          const size = 6 + (country.events / max) * 12;
-          return (
-            <g key={country.country}>
-              <circle cx={`${x}%`} cy={`${y}%`} r={size} fill="#60A5FA" fillOpacity=".18"/>
-              <circle cx={`${x}%`} cy={`${y}%`} r="4" fill="#60A5FA"/>
-              <title>{countryName(country.country)}: {country.users || country.events} users</title>
-            </g>
-          );
-        })}
-      </svg>
-      <div className="absolute bottom-3 left-4 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span className="h-2 w-2 rounded-full bg-[#60A5FA]" />
-        User activity by country
-      </div>
-    </div>
-  );
-}
-
-function BreakdownBars({ title, data }: { title: string; data: Breakdown[] }) {
+function BreakdownBars({ title, icon, data }: { title: string; icon: React.ReactNode; data: Breakdown[] }) {
   const max = Math.max(1, ...data.map((item) => item.value));
   return (
     <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
-      <h3 className="font-semibold capitalize text-gray-900 dark:text-gray-100">{title}</h3>
-      <div className="mt-5 space-y-4">
-        {data.slice(0, 5).map((item) => (
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold capitalize text-gray-900 dark:text-gray-100">{title}</h3>
+        <span className="text-slate-400">{icon}</span>
+      </div>
+      <div className="mt-4 space-y-3.5">
+        {data.slice(0, 6).map((item) => (
           <div key={item.label}>
             <div className="mb-1.5 flex justify-between text-xs">
               <span className="capitalize text-slate-600 dark:text-slate-300">{label(item.label)}</span>
               <span className="font-medium text-gray-900 dark:text-gray-100">{item.value}</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-              <div className="h-full rounded-full bg-blue-500" style={{ width: `${(item.value / max) * 100}%` }} />
+              <div className="h-full rounded-full bg-[#60A5FA]" style={{ width: `${(item.value / max) * 100}%` }} />
             </div>
           </div>
         ))}
@@ -131,113 +105,375 @@ function BreakdownBars({ title, data }: { title: string; data: Breakdown[] }) {
   );
 }
 
+/** Compact labelled bars for the day-details device/source lists. */
+function MiniBars({ data }: { data: Breakdown[] }) {
+  const max = Math.max(1, ...data.map((item) => item.value));
+  return (
+    <div className="space-y-2.5">
+      {data.map((item) => (
+        <div key={item.label}>
+          <div className="flex justify-between text-xs">
+            <span className="capitalize text-slate-600 dark:text-slate-300">{label(item.label)}</span>
+            <b className="text-gray-900 dark:text-gray-100">{item.value}</b>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+            <div
+              className="h-full rounded-full bg-[#3B82F6]"
+              style={{ width: `${Math.max(2, (item.value / max) * 100)}%` }}
+            />
+          </div>
+        </div>
+      ))}
+      {!data.length && <p className="text-xs text-slate-400">No data</p>}
+    </div>
+  );
+}
+
+function HourlyBars({ data, title }: { data: { hour: number; count: number }[]; title: string }) {
+  const max = Math.max(1, ...data.map((item) => item.count));
+  const hours = Array.from({ length: 24 }, (_, hour) => data.find((item) => item.hour === hour)?.count || 0);
+  return (
+    <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+        <Clock className="h-4 w-4 text-slate-400" />
+      </div>
+      <div className="mt-4 flex h-28 items-end gap-[3px]">
+        {hours.map((count, hour) => (
+          <div
+            key={hour}
+            className="group relative flex h-full flex-1 items-end"
+            title={`${String(hour).padStart(2, '0')}:00 · ${count} events`}
+          >
+            <div
+              className="w-full rounded-t bg-[#60A5FA] transition group-hover:bg-[#3B82F6]"
+              style={{ height: `${Math.max(count ? 6 : 2, (count / max) * 100)}%` }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[10px] text-slate-400">
+        <span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span>
+      </div>
+    </section>
+  );
+}
+
 export default function AdminAnalyticsPage() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [analytics, setAnalytics] = useState<Analytics | null>(null);
-  const [locationData, setLocationData] = useState<LocationData | undefined>(undefined);
+  const [range, setRange] = useState<RangeKey>('30d');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [allCountries, setAllCountries] = useState(false);
+  const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/admin/stats'),
-      fetch('/api/admin/resources/analytics'),
-      fetch('/api/admin/analytics')
-    ])
-      .then(async ([statsResponse, analyticsResponse, locationResponse]) => {
-        if (!statsResponse.ok || !analyticsResponse.ok) throw new Error();
-        setStats(await statsResponse.json());
-        setAnalytics(await analyticsResponse.json());
-        
-        if (locationResponse.ok) {
-          const locationResult = await locationResponse.json();
-          if (locationResult.success) {
-            setLocationData(locationResult.data);
-          }
-        }
-      })
-      .catch(() => setError('Analytics could not be loaded. Please refresh and try again.'));
-  }, []);
+    const controller = new AbortController();
+    const params = new URLSearchParams({ range });
+    if (selectedDay) params.set('day', selectedDay);
 
-  const chart = useMemo(() => {
-    const days = Array.from({ length: 14 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (13 - i));
-      return d.toISOString().slice(0, 10);
-    });
-    return days.map((day) => {
-      const items = analytics?.dailyActivity.filter((item) => item.day === day) || [];
-      return {
-        label: formatDay(day),
-        views: items.filter((item) => item.eventType === 'page_view').reduce((sum, item) => sum + item.count, 0),
-        actions: items.filter((item) => item.eventType !== 'page_view').reduce((sum, item) => sum + item.count, 0)
-      };
-    });
-  }, [analytics]);
+    const run = async () => {
+      try {
+        const response = await fetch(`/api/admin/analytics/overview?${params.toString()}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Analytics request failed (${response.status})`);
+        setData((await response.json()) as Overview);
+        setError('');
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
+        console.error(requestError);
+        setError('Analytics could not be loaded. Please refresh and try again.');
+      }
+    };
 
-  const today = chart.at(-1);
-  const yesterday = chart.at(-2);
-  const totals = Object.values(analytics?.metrics || {}).reduce((sum, item) => ({
-    opens: sum.opens + item.totalOpens,
-    buyers: sum.buyers + item.buyers
-  }), { opens: 0, buyers: 0 });
+    void run();
+    return () => controller.abort();
+  }, [range, selectedDay, refreshTick]);
+
+  // Loading until the newest selection has data (avoids setting state from the effect).
+  const loading = !data || data.range.key !== range || (data.selectedDay ?? null) !== selectedDay;
+
+  const dayMap = useMemo(() => {
+    const map: Record<string, DayStats> = {};
+    for (const entry of data?.daily || []) {
+      map[entry.day] = { views: entry.views, visitors: entry.visitors, actions: entry.actions };
+    }
+    return map;
+  }, [data]);
+
+  const trend = useMemo(() => (data?.daily || []).slice(-(data?.range.days || 30)), [data]);
+  const today = data?.today || '';
+  const rangeDays = data?.range.days ?? 30;
+  const singleDay = rangeDays <= 1;
+  const rangesTotal = useMemo(
+    () =>
+      trend.reduce(
+        (sum, entry) => ({
+          views: sum.views + entry.views,
+          visitors: sum.visitors + entry.visitors,
+        }),
+        { views: 0, visitors: 0 }
+      ),
+    [trend]
+  );
+
+  const weekChange = useMemo(() => {
+    if (!data) return null;
+    const current = data.kpis.week.visitors;
+    const previous = data.daily
+      .slice(-14, -7)
+      .reduce((sum, entry) => sum + entry.visitors, 0);
+    if (!previous) return null;
+    const change = Math.round(((current - previous) / previous) * 100);
+    return { value: `${Math.abs(change)}% vs last week`, isPositive: change >= 0 };
+  }, [data]);
 
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[.16em] text-blue-600 dark:text-blue-400">Performance</p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-.045em] text-gray-900 dark:text-gray-100">Analytics</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Daily store engagement, conversion signals and visitor geography.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-blue-600 dark:text-blue-400">Performance</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-[-.045em] text-gray-900 dark:text-gray-100 sm:text-3xl">Analytics</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Visitors by country, daily traffic, engagement and per-day drill-down.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border border-slate-200 bg-gray-50 p-1 dark:border-gray-800 dark:bg-gray-900">
+              {RANGES.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setRange(item.key)}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                    range === item.key
+                      ? 'bg-[#60A5FA] text-white'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRefreshTick((tick) => tick + 1)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-gray-800 dark:bg-gray-900 dark:text-slate-300 dark:hover:bg-white/5"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {error ? (
-          <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">{error}</p>
+          <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
+            {error}
+          </p>
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <KPICard title="Today page views" value={today?.views ?? 0} icon={<Eye className="h-5 w-5" />} />
-              <KPICard title="Yesterday views" value={yesterday?.views ?? 0} icon={<MousePointer2 className="h-5 w-5" />} />
-              <KPICard title="Resource opens" value={totals.opens} icon={<BarChart3 className="h-5 w-5" />} />
-              <KPICard title="Registered users" value={stats?.totalUsers ?? '—'} icon={<Users className="h-5 w-5" />} />
+              <KPICard title="Today's visitors" value={data?.kpis.today.visitors ?? 0} icon={<Users className="h-5 w-5" />} />
+              <KPICard title="Today's page views" value={data?.kpis.today.views ?? 0} icon={<Eye className="h-5 w-5" />} />
+              <KPICard
+                title="This week visitors"
+                value={data?.kpis.week.visitors ?? 0}
+                icon={<TrendingUp className="h-5 w-5" />}
+                trend={weekChange || undefined}
+              />
+              <KPICard title="This week page views" value={data?.kpis.week.views ?? 0} icon={<MousePointer2 className="h-5 w-5" />} />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <KPICard title="Last 30 days visitors" value={data?.kpis.month.visitors ?? 0} icon={<Users className="h-5 w-5" />} />
+              <KPICard title="All-time page views" value={data?.kpis.allTimeViews ?? 0} icon={<BarChart3 className="h-5 w-5" />} />
+              <KPICard title="Logged-in sessions today" value={data?.kpis.registeredSessions.today ?? 0} icon={<Users className="h-5 w-5" />} />
+              <KPICard
+                title={selectedDay ? `Visitors on ${prettyDay(selectedDay)}` : singleDay ? 'Visitors today' : `Visitors · last ${rangeDays} days`}
+                value={selectedDay ? data?.dayDetail?.visitors ?? 0 : rangesTotal.visitors}
+                icon={<CalendarDays className="h-5 w-5" />}
+              />
             </div>
 
             <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-semibold text-gray-900 dark:text-gray-100">Engagement trend</h2>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Last 14 days · page views and customer actions</p>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    {singleDay ? 'Today' : `Last ${rangeDays} days`} · page views, unique visitors and customer actions
+                  </p>
                 </div>
-                <div className="flex gap-4 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-2 rounded-full bg-blue-500" />
-                    Page views
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <i className="h-0.5 w-3 bg-blue-400" />
-                    Actions
-                  </span>
+                <div className="flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-500" />Page views</span>
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-green-500" />Visitors</span>
+                  <span className="flex items-center gap-1.5"><i className="h-0.5 w-3 bg-amber-500" />Actions</span>
                 </div>
               </div>
-              <LineGraph data={chart} />
+              <TrendChart data={trend} />
+              <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-gray-800 dark:text-slate-400 sm:grid-cols-3">
+                <p>Range total: <b className="text-gray-900 dark:text-gray-100">{rangesTotal.views}</b> views</p>
+                <p>Range visitors: <b className="text-gray-900 dark:text-gray-100">{rangesTotal.visitors}</b></p>
+                <p>Busiest day: <b className="text-gray-900 dark:text-gray-100">{prettyDay([...trend].sort((a, b) => b.visitors - a.visitors)[0]?.day || today)}</b></p>
+              </div>
             </section>
 
-            <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+            <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
+              <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h2 className="font-semibold text-gray-900 dark:text-gray-100">Visit calendar</h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      Pick any date to see that day&apos;s visitors
+                    </p>
+                  </div>
+                  <CalendarDays className="h-4 w-4 text-slate-400" />
+                </div>
+                <div className="mt-4">
+                  <VisitCalendar days={dayMap} today={today} selected={selectedDay} onSelect={setSelectedDay} />
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h2 className="font-semibold text-gray-900 dark:text-gray-100">
+                      {selectedDay ? prettyDay(selectedDay) : 'Day details'}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      {selectedDay ? 'Traffic for the selected date' : 'Select a date in the calendar or the grid below'}
+                    </p>
+                  </div>
+                  <Clock className="h-4 w-4 text-slate-400" />
+                </div>
+
+                {selectedDay && data?.dayDetail ? (
+                  <div className="mt-4 space-y-4">
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      {[
+                        { label: 'Visitors', value: data.dayDetail.visitors },
+                        { label: 'Page views', value: data.dayDetail.views },
+                        { label: 'Actions', value: data.dayDetail.actions },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-950">
+                          <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{item.value}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.label}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div>
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">Countries</p>
+                      <CountryList countries={data.dayDetail.countries} limit={5} />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-400">Devices</p>
+                        <MiniBars data={data.dayDetail.devices} />
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-400">Sources</p>
+                        <MiniBars data={data.dayDetail.sources} />
+                      </div>
+                    </div>
+
+                    <HourlyBars title="Hourly traffic (IST)" data={data.dayDetail.hourly} />
+                  </div>
+                ) : (
+                  <div className="mt-10 flex flex-col items-center justify-center gap-2 text-center text-sm text-slate-500 dark:text-slate-400">
+                    <CalendarDays className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+                    <p>Select a date to see that day&apos;s visitors, countries and hourly traffic.</p>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-gray-900 dark:text-gray-100">Year at a glance</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    One square is one day · last 365 days · click to open that day
+                  </p>
+                </div>
+                <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  {prettyDay(today)} · <b className="text-gray-900 dark:text-gray-100">{data?.kpis.today.visitors ?? 0}</b> today
+                </span>
+              </div>
+              <div className="mt-4">
+                <ActivitySquares days={dayMap} today={today} selected={selectedDay} onSelect={setSelectedDay} />
+              </div>
+            </section>
+
+            <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
               <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="font-semibold text-gray-900 dark:text-gray-100">Geography</h2>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Countries with most visitors</p>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      Visitors this month ({shortDay(data?.monthRange.from || '')} – {shortDay(data?.monthRange.to || '')}{' '}
+                      {(data?.monthRange.to || '').slice(0, 4)}) · registered users are all time
+                    </p>
                   </div>
-                  <Globe2 className="h-5 w-5 text-slate-400" />
+                  <Globe2 className="h-4 w-4 text-slate-400" />
                 </div>
-                <WorldMap countries={analytics?.countries || []} locationData={locationData} />
+                <div className="mt-4">
+                  <WorldVisitorMap countries={data?.countries || []} />
+                </div>
+                <div className="mt-5 border-t border-slate-200 pt-4 dark:border-gray-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                        All countries · {data?.countries.length || 0}
+                      </p>
+                      <span className="flex items-center gap-2 text-[11px] text-slate-400">
+                        <span className="flex items-center gap-1">
+                          <i className="h-2 w-3 rounded-sm bg-[#3B82F6]" /> Visitors
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <i className="h-2 w-3 rounded-sm bg-[#93C5FD]" /> Registered
+                        </span>
+                      </span>
+                    </div>
+                    {(data?.countries.length || 0) > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setAllCountries((value) => !value)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-950 dark:text-slate-300 dark:hover:bg-white/5"
+                      >
+                        {allCountries ? 'Show less' : `View all ${data?.countries.length} countries`}
+                        <ChevronDown className={`h-3.5 w-3.5 transition ${allCountries ? 'rotate-180' : ''}`} />
+                      </button>
+                    )}
+                  </div>
+                  <div className={allCountries ? 'mt-3 max-h-[26rem] overflow-y-auto pr-1' : 'mt-3'}>
+                    <CountryList
+                      countries={data?.countries || []}
+                      limit={allCountries ? 999 : 6}
+                      showRegistered
+                    />
+                  </div>
+                </div>
               </section>
 
               <div className="grid gap-5">
-                <BreakdownBars title="Devices" data={analytics?.devices || []} />
-                <BreakdownBars title="Traffic sources" data={analytics?.sources || []} />
+                <BreakdownBars title="Devices" icon={<Users className="h-4 w-4" />} data={data?.devices || []} />
+                <BreakdownBars title="Traffic sources" icon={<Globe2 className="h-4 w-4" />} data={data?.sources || []} />
               </div>
             </div>
+
+            <section className="rounded-xl border border-slate-200 bg-gray-50 p-5 dark:border-gray-800 dark:bg-gray-900">
+              <HourlyBars title={`Hourly traffic · ${singleDay ? 'today' : `last ${rangeDays} days`} (IST)`} data={data?.hourly || []} />
+            </section>
+
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              Page views and visitors are tracked on resource pages. Days and hours use IST (Asia/Kolkata).
+              {data ? ` Data loaded ${new Date(data.generatedAt).toLocaleTimeString('en-IN')}.` : ''}
+            </p>
           </>
         )}
       </div>

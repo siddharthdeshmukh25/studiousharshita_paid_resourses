@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CreditCard, Loader2, ShieldCheck, HardDrive, Edit2, Eye, EyeOff, Check, Globe } from 'lucide-react';
+import { CreditCard, Loader2, ShieldCheck, HardDrive, Edit2, Eye, EyeOff, Check, Globe, Mail } from 'lucide-react';
+import EmailSettingsCard from '@/components/admin/EmailSettingsCard';
 import AdminLayout from '@/components/admin/AdminLayout';
 
 type Gateway = 'razorpay' | 'payu' | 'cashfree';
@@ -46,7 +47,7 @@ const blank: PaymentSettings = { gateway: 'cashfree', razorpay: {}, payu: {}, ca
 
 const blankPricing: PricingSettings = { usdRate: '88', taxPercent: '0', feePercent: '0', feeFixedUsd: '0' };
 
-type TabType = 'payment' | 'currency' | 'grant-access' | 'google-drive';
+type TabType = 'payment' | 'currency' | 'email' | 'grant-access' | 'google-drive';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>('payment');
@@ -240,6 +241,7 @@ export default function SettingsPage() {
     { id: 'payment' as TabType, label: 'Payment', icon: CreditCard },
     { id: 'currency' as TabType, label: 'Currency & Tax', icon: Globe },
     { id: 'grant-access' as TabType, label: 'Grant Access', icon: ShieldCheck },
+    { id: 'email' as TabType, label: 'Email', icon: Mail },
     { id: 'google-drive' as TabType, label: 'Google Drive', icon: HardDrive },
   ];
 
@@ -615,6 +617,8 @@ export default function SettingsPage() {
               )}
             </section>
           )}
+
+          {activeTab === 'email' && <EmailSettingsCard />}
 
           {activeTab === 'grant-access' && (
             <section className="rounded-xl border border-slate-200 bg-gray-50 p-4 sm:p-5 dark:border-gray-800 dark:bg-gray-900">

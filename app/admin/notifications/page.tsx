@@ -14,6 +14,7 @@ import {
   Handshake,
   RefreshCw,
   Settings,
+  UserPlus,
   ArrowRight,
 } from 'lucide-react';
 import AdminLayout from '@/components/admin/AdminLayout';
@@ -36,6 +37,7 @@ const TYPES = [
   { value: 'new_contact', label: 'Contact' },
   { value: 'new_collab', label: 'Collabs' },
   { value: 'capture_failed', label: 'Captures' },
+  { value: 'new_user', label: 'New users' },
   { value: 'system', label: 'System' },
 ];
 
@@ -47,6 +49,7 @@ const TYPE_META: Record<string, { label: string; className: string; icon: React.
   new_contact: { label: 'Contact message', className: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300', icon: <Mail className="h-4 w-4" /> },
   new_collab: { label: 'Collab enquiry', className: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300', icon: <Handshake className="h-4 w-4" /> },
   capture_failed: { label: 'Capture failed', className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300', icon: <RefreshCw className="h-4 w-4" /> },
+  new_user: { label: 'New user', className: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', icon: <UserPlus className="h-4 w-4" /> },
   system: { label: 'System', className: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', icon: <Settings className="h-4 w-4" /> },
 };
 

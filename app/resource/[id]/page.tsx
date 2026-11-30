@@ -8,7 +8,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ResourceDetailSkeleton from '@/components/ui/ResourceDetailSkeleton';
 import ConfirmationModal from '@/components/ui/ConfirmationModal';
-import { Star, Loader2, Send, X, Share2, Heart, ExternalLink, ChevronLeft, ChevronRight, Eye, Package, Gift, Sparkles, Lock, RefreshCw, ShieldCheck, Check, ShoppingBag, Ticket, Zap, RotateCcw } from 'lucide-react';
+import { Star, Loader2, Send, X, Share2, Heart, ExternalLink, ChevronLeft, ChevronRight, Eye, Package, Gift, Sparkles, Lock, RefreshCw, ShieldCheck, Check, Ticket, Zap, RotateCcw } from 'lucide-react';
 import RelatedResources from '@/components/resource/RelatedResources';
 import RecentlyViewed, { trackRecentlyViewed } from '@/components/resource/RecentlyViewed';
 import QuickRatingModal from '@/components/resource/QuickRatingModal';
@@ -17,6 +17,7 @@ import { ADSENSE_SLOTS } from '@/lib/adsense';
 import { useToast } from '@/components/ui/Toast';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import GatewayBadge from '@/components/payment/GatewayBadge';
 
 interface Resource {
   _id: string;
@@ -51,7 +52,7 @@ export default function ResourceDetailPage() {
   const { data: session, status } = useSession();
   const { isResourceWishlisted, refreshWishlist } = useWishlist();
   // ₹ for Indian visitors, $ (admin's USD price) for everyone else.
-  const { format, formatDiscounted } = useCurrency();
+  const { format, formatDiscounted, gateway } = useCurrency();
   const { toast } = useToast();
   const [resource, setResource] = useState<Resource | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -969,7 +970,7 @@ export default function ResourceDetailPage() {
                     disabled={checkoutLoading}
                     className="w-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-deep)] text-white py-3 rounded-xl hover:brightness-110 transition-all font-semibold text-sm sm:text-base sm:py-3.5 flex items-center justify-center space-x-2 shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {checkoutLoading ? <><Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /><span>Processing payment...</span></> : <><ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" /><span>Buy Resource</span></>}
+                    {checkoutLoading ? <><Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /><span>Processing payment...</span></> : <><GatewayBadge gateway={gateway} /><span>Buy now</span></>}
                   </button>
                   {resource.sampleUrl && (
                     <a

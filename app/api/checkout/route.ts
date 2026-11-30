@@ -6,6 +6,7 @@ import Resource from '@/models/Resource';
 import Order from '@/models/Order';
 import PaymentSettings from '@/models/PaymentSettings';
 import GoogleDriveCredentials from '@/models/GoogleDriveCredentials';
+import { notifyOrderPaid } from '@/lib/order-complete';
 import { getValidCoupon } from '@/lib/coupons';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
@@ -413,6 +414,8 @@ export async function PUT(request: NextRequest) {
         }
       }
 
+      await notifyOrderPaid(paidOrderId);
+
       return NextResponse.json({
         success: true,
         message: 'Payment completed successfully',
@@ -606,6 +609,8 @@ export async function PUT(request: NextRequest) {
         console.log('User already has access to this resource or resource not found');
       }
 
+      await notifyOrderPaid(body.orderId);
+
       return NextResponse.json({ 
         success: true, 
         message: 'Payment completed successfully',
@@ -695,6 +700,8 @@ export async function PUT(request: NextRequest) {
           }
         }
       }
+
+      await notifyOrderPaid(body.orderId);
 
       return NextResponse.json({ 
         success: true, 

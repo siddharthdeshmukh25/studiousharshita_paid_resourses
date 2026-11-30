@@ -212,6 +212,15 @@ function PaymentReturnContent() {
               </button>
             )}
 
+            {state === 'success' && orderDetails?.orderId && (
+              <button
+                onClick={() => router.push(`/invoice/${encodeURIComponent(orderDetails.orderId)}`)}
+                className="mt-3 w-full rounded-xl border border-[var(--line)] bg-[#FFFDF8] py-3 px-4 text-sm font-semibold text-[#1A1A1A] transition-colors hover:border-[var(--accent)]"
+              >
+                View invoice
+              </button>
+            )}
+
             {/* Secondary Info */}
             {state === 'success' && (
               <p className="text-center text-xs text-[#A29785] mt-4">
