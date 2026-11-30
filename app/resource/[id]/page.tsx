@@ -16,13 +16,14 @@ import AdSlot from '@/components/ads/AdSlot';
 import { ADSENSE_SLOTS } from '@/lib/adsense';
 import { useToast } from '@/components/ui/Toast';
 import { useWishlist } from '@/contexts/WishlistContext';
-import { formatPrice, formatDiscountedPrice } from '@/lib/format';
+import { useCurrency } from '@/contexts/CurrencyContext';
 
 interface Resource {
   _id: string;
   title: string;
   description: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   images?: string[];
   thumbnailUrl?: string;
@@ -49,6 +50,8 @@ export default function ResourceDetailPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
   const { isResourceWishlisted, refreshWishlist } = useWishlist();
+  // ₹ for Indian visitors, $ (admin's USD price) for everyone else.
+  const { format, formatDiscounted } = useCurrency();
   const { toast } = useToast();
   const [resource, setResource] = useState<Resource | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -78,7 +81,7 @@ export default function ResourceDetailPage() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [pageStartTime, setPageStartTime] = useState<number>(Date.now());
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [bundleChildren, setBundleChildren] = useState<Array<{ _id: string; title: string; price: number; images?: string[]; thumbnailUrl?: string }>>([]);
+  const [bundleChildren, setBundleChildren] = useState<Array<{ _id: string; title: string; price: number; priceUsd?: number | null; images?: string[]; thumbnailUrl?: string }>>([]);
   const [showReviewNudge, setShowReviewNudge] = useState(false);
   // Quick rating popup: fires once the student has genuinely explored the page —
   // opened the resource AND scrolled through ~70% of it.
@@ -840,21 +843,24 @@ export default function ResourceDetailPage() {
                     ) : resource.discount && resource.discount > 0 ? (
                       <div>
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <span className="text-sm text-[#6B6257] line-through">{formatPrice(resource.price)}</span>
+                          <span className="text-sm text-[#6B6257] line-through">{format(resource.price, resource.priceUsd)}</span>
                           <span className="text-xl font-bold text-[var(--accent)] sm:text-2xl md:text-3xl">
-                            {formatDiscountedPrice(resource.price, resource.discount)}
+                            {formatDiscounted(resource.price, resource.priceUsd, resource.discount)}
                           </span>
                           <span className="rounded-full border border-red-100 bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600 sm:text-[11px]">
                             {Math.round(resource.discount)}% off
                           </span>
                         </div>
                         <p className="mt-1 text-xs font-semibold text-[var(--accent-deep)] sm:text-sm">
-                          You save {formatPrice(Math.round(resource.price * (resource.discount / 100)))}
+                          You save {format(
+                            Math.round(resource.price * (resource.discount / 100)),
+                            resource.priceUsd ? Math.round(resource.priceUsd * (resource.discount / 100) * 100) / 100 : null
+                          )}
                         </p>
                       </div>
                     ) : (
                       <p className="text-xl font-bold text-[#1A1A1A] sm:text-2xl md:text-3xl">
-                        {formatPrice(resource.price)}
+                        {format(resource.price, resource.priceUsd)}
                       </p>
                     )}
                   </div>
@@ -905,7 +911,12 @@ export default function ResourceDetailPage() {
                     </button>
                   </div>
                   {couponMessage && <p className={`mt-2 text-xs ${couponDiscount ? 'text-[var(--accent-deep)]' : 'text-red-600'}`}>{couponMessage}</p>}
-                  {couponDiscount && <p className="mt-2 text-sm font-semibold text-[var(--accent-deep)]">You pay {formatPrice(((resource.discount && resource.discount > 0 ? resource.price * (1 - resource.discount / 100) : resource.price) * (1 - couponDiscount / 100)))} after {couponDiscount}% off.</p>}
+                  {couponDiscount && <p className="mt-2 text-sm font-semibold text-[var(--accent-deep)]">You pay {format(
+                    ((resource.discount && resource.discount > 0 ? resource.price * (1 - resource.discount / 100) : resource.price) * (1 - couponDiscount / 100)),
+                    resource.priceUsd
+                      ? (resource.priceUsd * (resource.discount && resource.discount > 0 ? 1 - resource.discount / 100 : 1) * (1 - couponDiscount / 100))
+                      : null
+                  )} after {couponDiscount}% off.</p>}
                 </div>}
 
                 {isPurchased || isFreeResource ? (
@@ -1025,7 +1036,7 @@ export default function ResourceDetailPage() {
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-semibold text-[#1A1A1A]">{child.title}</span>
-                              <span className="block text-xs text-[#6B6257]">{formatPrice(child.price)} value</span>
+                              <span className="block text-xs text-[#6B6257]">{format(child.price, child.priceUsd)} value</span>
                             </span>
                             <ChevronRight className="h-4 w-4 shrink-0 text-[#A29785]" />
                           </a>
@@ -1034,7 +1045,7 @@ export default function ResourceDetailPage() {
                     })}
                   </ul>
                   <p className="mt-3 text-sm font-bold text-[var(--accent-deep)]">
-                    Total value {formatPrice(bundleChildren.reduce((sum, child) => sum + (child.price || 0), 0))} — bundle price {formatPrice(resource.discount && resource.discount > 0 ? resource.price * (1 - resource.discount / 100) : resource.price)}
+                    Total value {format(bundleChildren.reduce((sum, child) => sum + (child.price || 0), 0))} — bundle price {formatDiscounted(resource.price, resource.priceUsd, resource.discount)}
                   </p>
                 </div>
               )}

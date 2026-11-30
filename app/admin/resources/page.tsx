@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import AdminLayout from '@/components/admin/AdminLayout';
 import KPICard from '@/components/admin/KPICard';
 import { formatPrice, formatDiscountedPrice } from '@/lib/format';
+import { formatUsd } from '@/lib/currency';
 
 const RichTextEditor = dynamic(() => import('@/components/ui/RichTextEditor'), { ssr: false });
 
@@ -16,6 +17,7 @@ interface Resource {
   title: string;
   description: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   images?: string[];
   thumbnail?: string;
@@ -49,6 +51,7 @@ function ResourcesPageContent() {
     title: '',
     description: '',
     price: '',
+    priceUsd: '',
     discount: '',
     images: [] as string[],
     imageFiles: [] as File[],
@@ -158,6 +161,7 @@ function ResourcesPageContent() {
       title: resource.title,
       description: resource.description,
       price: resource.price.toString(),
+      priceUsd: resource.priceUsd ? resource.priceUsd.toString() : '',
       discount: resource.discount?.toString() || '',
       images: initialImages,
       imageFiles: [],
@@ -278,6 +282,7 @@ function ResourcesPageContent() {
           description: newResource.description,
           images: newResource.images,
           price: resourceAccess === 'free' ? 0 : parseFloat(newResource.price),
+          priceUsd: resourceAccess === 'free' || !newResource.priceUsd ? null : parseFloat(newResource.priceUsd),
           discount: resourceAccess === 'free' ? 0 : (newResource.discount ? parseFloat(newResource.discount) : 0),
           linkType: newResource.linkType,
           linkUrl: newResource.linkUrl,
@@ -431,9 +436,19 @@ function ResourcesPageContent() {
                             <span className="line-through text-gray-400 dark:text-gray-500 mr-1 text-xs">₹{resource.price}</span>
                             <span className="text-blue-600 dark:text-blue-400 font-semibold text-sm">{formatDiscountedPrice(resource.price, resource.discount)}</span>
                             <span className="text-xs text-red-500 ml-1">({Math.round(resource.discount)}% off)</span>
+                            {resource.priceUsd ? (
+                              <span className="block text-xs text-slate-500 dark:text-gray-400">
+                                International: {formatUsd(resource.priceUsd)}
+                              </span>
+                            ) : null}
                           </div>
                         ) : (
-                          <span className="text-sm">₹{resource.price}</span>
+                          <div>
+                            <span className="text-sm">₹{resource.price}</span>
+                            {resource.priceUsd ? (
+                              <span className="block text-xs text-slate-500 dark:text-gray-400">International: {formatUsd(resource.priceUsd)}</span>
+                            ) : null}
+                          </div>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -650,6 +665,24 @@ function ResourcesPageContent() {
                     className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#60A5FA] focus:border-transparent text-gray-900 dark:text-gray-100 bg-white dark:bg-slate-800 transition-all"
                     placeholder="0.00"
                   />
+                </div>
+                <div className="mt-4">
+                  <label className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                    Price (USD $)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="0.01"
+                    value={newResource.priceUsd}
+                    onChange={(e) => setNewResource({ ...newResource, priceUsd: e.target.value })}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#60A5FA] focus:border-transparent text-gray-900 dark:text-gray-100 bg-white dark:bg-slate-800 transition-all"
+                    placeholder="0.00"
+                  />
+                  <p className="mt-2 text-xs text-slate-500 dark:text-gray-400">
+                    India sees the ₹ price; every other country sees this $ price. Tax and fees from Settings are added automatically at checkout.
+                  </p>
                 </div>
                 </div>
 

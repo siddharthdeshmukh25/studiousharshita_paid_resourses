@@ -3,7 +3,10 @@ import mongoose, { Schema, Model } from 'mongoose';
 interface IResource {
   title: string;
   description: string;
+  /** Price for Indian visitors, in ₹. */
   price: number;
+  /** Price for visitors outside India, in $. Empty falls back to ₹ ÷ rate. */
+  priceUsd?: number | null;
   discount?: number;
   images?: string[];
   thumbnailUrl?: string;
@@ -35,6 +38,12 @@ const ResourceSchema = new Schema<IResource>(
     price: {
       type: Number,
       required: true,
+    },
+    priceUsd: {
+      type: Number,
+      required: false,
+      default: null,
+      min: 0,
     },
     discount: {
       type: Number,

@@ -129,6 +129,7 @@ export async function PUT(
         title: body.title,
         description: body.description,
         price: body.price,
+        priceUsd: Number.isFinite(Number(body.priceUsd)) && Number(body.priceUsd) > 0 ? Number(body.priceUsd) : null,
         discount: body.discount,
         images: body.images,
         // Keep the first image as the canonical thumbnail so share previews

@@ -7,6 +7,8 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import CheckoutSkeleton from '@/components/ui/CheckoutSkeleton';
 import { formatPrice } from '@/lib/format';
+import { formatUsd, round2 } from '@/lib/currency';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { SITE_NAME } from '@/lib/site';
 import {
   Lock,
@@ -16,6 +18,7 @@ import {
   LifeBuoy,
   Loader2,
   IndianRupee,
+  Globe,
   Tag,
   BadgeCheck,
   Store,
@@ -29,6 +32,7 @@ interface Resource {
   title: string;
   description: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   thumbnailUrl?: string;
   category: string;
@@ -74,6 +78,8 @@ function CheckoutPageContent() {
   const [publicCoupons, setPublicCoupons] = useState<PublicCoupon[]>([]);
   const [couponsLoading, setCouponsLoading] = useState(false);
   const { toast } = useToast();
+  // ₹ inside India, $ (with tax + fees) everywhere else.
+  const { isInternational, config, usdPrice, total } = useCurrency();
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -86,6 +92,15 @@ function CheckoutPageContent() {
     ? Number((resourceAmount * (1 - couponDiscount / 100)).toFixed(2))
     : resourceAmount;
   const originalAmount = resource?.price ?? 0;
+
+  // USD figures mirror the checkout API exactly (item discount → coupon → tax
+  // → service fee), so the total shown here is the total charged by PayPal.
+  const baseUsd = resource ? usdPrice(resource.price, resource.priceUsd) : 0;
+  const discountedUsd = resource?.discount && resource.discount > 0
+    ? round2(baseUsd * (1 - resource.discount / 100))
+    : baseUsd;
+  const finalUsd = couponDiscount ? round2(discountedUsd * (1 - couponDiscount / 100)) : discountedUsd;
+  const usdBreakdown = total(finalUsd);
 
   useEffect(() => {
     const fetchResource = async () => {
@@ -193,6 +208,15 @@ function CheckoutPageContent() {
           throw new Error('Your session has expired. Please login again.');
         }
         throw new Error(data.error || 'Failed to create order');
+      }
+
+      if (data.gateway === 'paypal') {
+        if (!data.approvalUrl) {
+          throw new Error('PayPal did not return a payment link. Please try again.');
+        }
+        // PayPal hosts the checkout — the buyer comes back to /payment/return.
+        window.location.href = data.approvalUrl;
+        return;
       }
 
       if (data.gateway === 'razorpay') {
@@ -363,7 +387,7 @@ function CheckoutPageContent() {
                 )}
                 {couponDiscount && (
                   <p className="mt-2 text-base font-semibold text-[var(--accent-deep)]">
-                    You pay {formatPrice(finalAmount)} after {couponDiscount}% off.
+                    You pay {isInternational ? formatUsd(usdBreakdown.total) : formatPrice(finalAmount)} after {couponDiscount}% off.
                   </p>
                 )}
               </section>
@@ -381,7 +405,9 @@ function CheckoutPageContent() {
                   <div>
                     <p className="text-base font-semibold text-[#1A1A1A]">Secure online payment</p>
                     <p className="text-sm text-[#6B6257]">
-                      UPI, cards, net banking & wallets — processed by our payment partner.
+                      {isInternational
+                        ? 'PayPal — pay securely in USD with your PayPal balance or card.'
+                        : 'UPI, cards, net banking & wallets — processed by our payment partner.'}
                     </p>
                   </div>
                 </div>
@@ -414,7 +440,7 @@ function CheckoutPageContent() {
                     ) : (
                       <>
                         <Lock className="h-5 w-5" />
-                        <span>Pay {formatPrice(finalAmount)}</span>
+                        <span>Pay {isInternational ? formatUsd(usdBreakdown.total) : formatPrice(finalAmount)}</span>
                       </>
                     )}
                   </button>
@@ -437,7 +463,9 @@ function CheckoutPageContent() {
                 <div className="p-6 space-y-3">
                   <div className="flex items-center justify-between text-base">
                     <span className="text-[#6B6257]">Original price</span>
-                    <span className="font-medium text-[#1A1A1A]">{formatPrice(originalAmount)}</span>
+                    <span className="font-medium text-[#1A1A1A]">
+                      {isInternational ? formatUsd(usdPrice(originalAmount, resource.priceUsd)) : formatPrice(originalAmount)}
+                    </span>
                   </div>
                   {resource.discount && resource.discount > 0 && (
                     <div className="flex items-center justify-between text-base">
@@ -451,9 +479,23 @@ function CheckoutPageContent() {
                       <span className="font-semibold text-red-600">−{couponDiscount}%</span>
                     </div>
                   )}
+                  {isInternational && usdBreakdown.tax > 0 && (
+                    <div className="flex items-center justify-between text-base">
+                      <span className="text-[#6B6257]">Tax ({config.taxPercent}%)</span>
+                      <span className="font-medium text-[#1A1A1A]">{formatUsd(usdBreakdown.tax)}</span>
+                    </div>
+                  )}
+                  {isInternational && usdBreakdown.fee > 0 && (
+                    <div className="flex items-center justify-between text-base">
+                      <span className="text-[#6B6257]">Service fee</span>
+                      <span className="font-medium text-[#1A1A1A]">{formatUsd(usdBreakdown.fee)}</span>
+                    </div>
+                  )}
                   <div className="border-t border-[var(--line)] pt-3 flex items-center justify-between">
                     <span className="text-base font-semibold text-[#1A1A1A]">Total payable</span>
-                    <span className="text-2xl font-bold text-[#1A1A1A]">{formatPrice(finalAmount)}</span>
+                    <span className="text-2xl font-bold text-[#1A1A1A]">
+                      {isInternational ? formatUsd(usdBreakdown.total) : formatPrice(finalAmount)}
+                    </span>
                   </div>
                 </div>
               </section>
@@ -520,8 +562,10 @@ function CheckoutPageContent() {
               </section>
 
               <p className="text-sm text-[#6B6257] flex items-center gap-2 justify-center">
-                <IndianRupee className="h-4 w-4" />
-                Prices shown in INR (₹). Taxes included where applicable.
+                {isInternational ? <Globe className="h-4 w-4" /> : <IndianRupee className="h-4 w-4" />}
+                {isInternational
+                  ? 'Prices shown in USD ($), charged through PayPal. Tax and fees are listed above.'
+                  : 'Prices shown in INR (₹). Taxes included where applicable.'}
               </p>
             </div>
           </div>

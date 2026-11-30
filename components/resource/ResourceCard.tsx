@@ -3,10 +3,11 @@
 import { Star, Heart, CheckCircle } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useWishlist } from '@/contexts/WishlistContext';
-import { discountedPrice, formatPrice } from '@/lib/format';
+import { discountedPrice } from '@/lib/format';
+import { useCurrency } from '@/contexts/CurrencyContext';
 
 interface ResourceCardProps {
-  id: string; title: string; rating: number; reviewCount: number; price: number; discount?: number;
+  id: string; title: string; rating: number; reviewCount: number; price: number; priceUsd?: number | null; discount?: number;
   thumbnailUrl?: string; images?: string[]; category?: string; authorName?: string; authorAvatar?: string; downloads?: number;
   updatedAt?: string; onGetResource?: () => void;
 }
@@ -18,8 +19,10 @@ interface ResourceCardProps {
  * clickable via onGetResource. All colors come from the site theme variables
  * (--accent-*, --line, --card-*) so an admin theme change recolors these too.
  */
-export default function ResourceCard({ id, title, rating, reviewCount, price, discount, thumbnailUrl, images, category, authorName, authorAvatar, downloads, onGetResource }: ResourceCardProps) {
+export default function ResourceCard({ id, title, rating, reviewCount, price, priceUsd, discount, thumbnailUrl, images, category, authorName, authorAvatar, downloads, onGetResource }: ResourceCardProps) {
   const { data: session } = useSession();
+  // ₹ for Indian visitors, $ (with the admin's USD price) everywhere else.
+  const { format } = useCurrency();
   const { isResourceWishlisted, refreshWishlist } = useWishlist();
   const isWishlisted = isResourceWishlisted(id);
   const isFree = price === 0;
@@ -28,6 +31,9 @@ export default function ResourceCard({ id, title, rating, reviewCount, price, di
   const discountValue = Number(discount);
   const hasDiscount = Number.isFinite(discountValue) && discountValue > 0 && discountValue < 100;
   const finalPrice = hasDiscount ? discountedPrice(price, discountValue) : price;
+  const finalPriceUsd = priceUsd
+    ? Math.round(priceUsd * (hasDiscount ? 1 - discountValue / 100 : 1) * 100) / 100
+    : null;
   const displayDiscount = hasDiscount ? Math.round(discountValue) : undefined;
   const hasRating = rating > 0 && reviewCount > 0;
   const displayImage = images && images.length > 0 ? images[0] : thumbnailUrl;
@@ -107,8 +113,8 @@ export default function ResourceCard({ id, title, rating, reviewCount, price, di
             <span className="text-base font-extrabold text-[var(--accent)] sm:text-lg">Free</span>
           ) : (
             <>
-              {displayDiscount && <span className="text-xs text-[var(--text-muted)] line-through">{formatPrice(price)}</span>}
-              <span className="text-base font-extrabold text-[var(--text-primary)] sm:text-lg">{formatPrice(finalPrice)}</span>
+              {displayDiscount && <span className="text-xs text-[var(--text-muted)] line-through">{format(price, priceUsd)}</span>}
+              <span className="text-base font-extrabold text-[var(--text-primary)] sm:text-lg">{format(finalPrice, finalPriceUsd)}</span>
             </>
           )}
           {downloads ? <span className="ml-auto text-[10px] text-[var(--text-muted)]">{downloads} downloads</span> : null}

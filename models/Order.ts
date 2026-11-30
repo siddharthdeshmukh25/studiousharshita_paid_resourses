@@ -7,6 +7,8 @@ interface IOrder {
   razorpayOrderId?: string; // Store actual Razorpay order ID
   cashfreePaymentId?: string;
   amount: number;
+  /** 'INR' for domestic orders, 'USD' for PayPal international orders. */
+  currency?: 'INR' | 'USD';
   couponCode?: string;
   couponDiscountPercentage?: number;
   status: 'pending' | 'completed' | 'failed';
@@ -15,7 +17,7 @@ interface IOrder {
   captureAttempts?: Date[];
   lastCaptureAttempt?: Date;
   captureFailureReason?: string;
-  gateway?: 'razorpay' | 'cashfree' | 'manual';
+  gateway?: 'razorpay' | 'cashfree' | 'paypal' | 'manual';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +30,7 @@ const OrderSchema = new Schema<IOrder>(
     razorpayOrderId: { type: String }, // Store actual Razorpay order ID
     cashfreePaymentId: { type: String },
     amount: { type: Number, required: true },
+    currency: { type: String, enum: ['INR', 'USD'], default: 'INR' },
     couponCode: { type: String },
     couponDiscountPercentage: { type: Number, min: 0, max: 100 },
     status: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
@@ -36,7 +39,7 @@ const OrderSchema = new Schema<IOrder>(
     captureAttempts: { type: [Date], default: [] },
     lastCaptureAttempt: { type: Date },
     captureFailureReason: { type: String },
-    gateway: { type: String, enum: ['razorpay', 'cashfree', 'manual'] },
+    gateway: { type: String, enum: ['razorpay', 'cashfree', 'paypal', 'manual'] },
   },
   { timestamps: true }
 );

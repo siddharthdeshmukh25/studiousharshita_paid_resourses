@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Check, Loader2, Mail, Sparkles, Star } from 'lucide-react';
-import { formatPrice } from '@/lib/format';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import Reveal from '@/components/ui/Reveal';
 import { useBrandProfile } from '@/lib/brand-profile';
 
@@ -18,6 +18,7 @@ interface ShopResource {
   _id: string;
   title: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   category: string;
   thumbnailUrl?: string;
@@ -228,6 +229,7 @@ export function AboutSection() {
 
 /** ================= Shop — things I made ================= */
 export function ShopSection() {
+  const { format } = useCurrency();
   const [shopItems, setShopItems] = useState<ShopResource[]>([]);
 
   useEffect(() => {
@@ -278,7 +280,7 @@ export function ShopSection() {
                     <p className="mt-3 text-[9px] font-bold uppercase tracking-[0.16em] text-[#6B6257]">{SHOP_BLOCK_STYLES[index % SHOP_BLOCK_STYLES.length].label}</p>
                     <h3 className="font-serif-display mt-0.5 line-clamp-2 text-lg italic leading-tight text-[#1A1A1A]">{item.title}</h3>
                     <p className="mt-1.5 text-sm font-bold text-[#1A1A1A]">
-                      {item.price === 0 ? 'Free' : formatPrice(item.price)}
+                      {item.price === 0 ? 'Free' : format(item.price, item.priceUsd)}
                     </p>
                   </div>
                 </Link>

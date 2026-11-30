@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, description, price, discount, images, linkType, linkUrl, category, sampleUrl, bundleResourceIds } = body;
+    const { title, description, price, priceUsd, discount, images, linkType, linkUrl, category, sampleUrl, bundleResourceIds } = body;
 
     if (!title || !description || price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0 || !images || !Array.isArray(images) || images.length === 0 || images.length > 5 || !linkType || !category) {
       return NextResponse.json(
@@ -218,6 +218,8 @@ export async function POST(request: NextRequest) {
       title,
       description,
       price,
+      // USD price for visitors outside India (empty → ₹ ÷ rate at checkout).
+      priceUsd: Number.isFinite(Number(priceUsd)) && Number(priceUsd) > 0 ? Number(priceUsd) : null,
       discount: discount || 0,
       images,
       // Keep the first image as the canonical thumbnail — the SEO layout and

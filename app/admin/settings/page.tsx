@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CreditCard, Loader2, ShieldCheck, HardDrive, Edit2, Eye, EyeOff, Check } from 'lucide-react';
+import { CreditCard, Loader2, ShieldCheck, HardDrive, Edit2, Eye, EyeOff, Check, Globe } from 'lucide-react';
 import AdminLayout from '@/components/admin/AdminLayout';
 
 type Gateway = 'razorpay' | 'payu' | 'cashfree';
@@ -10,7 +10,16 @@ type PaymentSettings = {
   environment?: 'sandbox' | 'production';
   razorpay?: { keyId?: string; keySecret?: string; hasSecret?: boolean }; 
   payu?: { key?: string; salt?: string; hasSalt?: boolean }; 
-  cashfree?: { clientId?: string; clientSecret?: string; hasSecret?: boolean } 
+  cashfree?: { clientId?: string; clientSecret?: string; hasSecret?: boolean };
+  paypal?: { clientId?: string; clientSecret?: string; hasSecret?: boolean; environment?: 'sandbox' | 'production' };
+};
+
+/** USD pricing used for every visitor outside India. */
+type PricingSettings = {
+  usdRate: string;
+  taxPercent: string;
+  feePercent: string;
+  feeFixedUsd: string;
 };
 
 type DriveStatus = {
@@ -33,9 +42,11 @@ const DRIVE_ERROR_MESSAGES: Record<string, string> = {
   oauth_error: 'Google Drive connection was cancelled or failed.',
 };
 
-const blank: PaymentSettings = { gateway: 'cashfree', razorpay: {}, payu: {}, cashfree: {} };
+const blank: PaymentSettings = { gateway: 'cashfree', razorpay: {}, payu: {}, cashfree: {}, paypal: {} };
 
-type TabType = 'payment' | 'grant-access' | 'google-drive';
+const blankPricing: PricingSettings = { usdRate: '88', taxPercent: '0', feePercent: '0', feeFixedUsd: '0' };
+
+type TabType = 'payment' | 'currency' | 'grant-access' | 'google-drive';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>('payment');
@@ -50,6 +61,11 @@ export default function SettingsPage() {
   const [error, setError] = useState('');
   const [showSecret, setShowSecret] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [pricing, setPricing] = useState<PricingSettings>(blankPricing);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingSaving, setPricingSaving] = useState(false);
+  const [pricingMessage, setPricingMessage] = useState('');
+  const [pricingError, setPricingError] = useState('');
 
   useEffect(() => { 
     fetch('/api/admin/payment-settings')
@@ -61,7 +77,8 @@ export default function SettingsPage() {
             ...data.settings, 
             razorpay: data.settings.razorpay || {}, 
             payu: data.settings.payu || {}, 
-            cashfree: data.settings.cashfree || {} 
+            cashfree: data.settings.cashfree || {},
+            paypal: data.settings.paypal || {}
           });
         } else {
           setError(data.error || 'Could not load payment settings.');
@@ -169,8 +186,59 @@ export default function SettingsPage() {
 
   const inputClass = 'mt-1 w-full rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-white/10 font-poppins';
   
+  const fetchPricing = async () => {
+    try {
+      setPricingLoading(true);
+      setPricingError('');
+      const response = await fetch('/api/admin/pricing');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load pricing settings.');
+      setPricing({
+        usdRate: String(data.pricing?.usdRate ?? 88),
+        taxPercent: String(data.pricing?.taxPercent ?? 0),
+        feePercent: String(data.pricing?.feePercent ?? 0),
+        feeFixedUsd: String(data.pricing?.feeFixedUsd ?? 0),
+      });
+    } catch (e) {
+      setPricingError(e instanceof Error ? e.message : 'Could not load pricing settings.');
+    } finally {
+      setPricingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: load pricing when the tab opens
+    if (activeTab === 'currency') void fetchPricing();
+  }, [activeTab]);
+
+  const savePricing = async () => {
+    setPricingSaving(true);
+    setPricingError('');
+    setPricingMessage('');
+    try {
+      const response = await fetch('/api/admin/pricing', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usdRate: Number(pricing.usdRate),
+          taxPercent: Number(pricing.taxPercent),
+          feePercent: Number(pricing.feePercent),
+          feeFixedUsd: Number(pricing.feeFixedUsd),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not save pricing settings.');
+      setPricingMessage('Currency, tax and fee settings saved.');
+    } catch (e) {
+      setPricingError(e instanceof Error ? e.message : 'Could not save pricing settings.');
+    } finally {
+      setPricingSaving(false);
+    }
+  };
+
   const tabs = [
     { id: 'payment' as TabType, label: 'Payment', icon: CreditCard },
+    { id: 'currency' as TabType, label: 'Currency & Tax', icon: Globe },
     { id: 'grant-access' as TabType, label: 'Grant Access', icon: ShieldCheck },
     { id: 'google-drive' as TabType, label: 'Google Drive', icon: HardDrive },
   ];
@@ -395,6 +463,48 @@ export default function SettingsPage() {
                         </div>
                       )}
 
+                      {/* PayPal — used automatically for visitors outside India */}
+                      <div className="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
+                        <div>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">PayPal (international USD payments)</p>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Visitors outside India always pay in USD through PayPal — the ₹ gateway above is only used inside India.
+                          </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="text-sm font-medium">
+                            PayPal Client ID
+                            <input
+                              value={settings.paypal?.clientId || ''}
+                              onChange={e => setSettings({ ...settings, paypal: { ...settings.paypal, clientId: e.target.value } })}
+                              placeholder="AeA..."
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="text-sm font-medium">
+                            Client Secret {settings.paypal?.hasSecret && <span className="text-xs font-normal text-slate-500">(saved)</span>}
+                            <input
+                              type="password"
+                              value={settings.paypal?.clientSecret || ''}
+                              onChange={e => setSettings({ ...settings, paypal: { ...settings.paypal, clientSecret: e.target.value } })}
+                              placeholder="Enter new secret to replace"
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="text-sm font-medium">
+                            PayPal Environment
+                            <select
+                              value={settings.paypal?.environment || 'sandbox'}
+                              onChange={e => setSettings({ ...settings, paypal: { ...settings.paypal, environment: e.target.value as 'sandbox' | 'production' } })}
+                              className={inputClass}
+                            >
+                              <option value="sandbox">Sandbox</option>
+                              <option value="production">Production</option>
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+
                       <div className="flex flex-col sm:flex-row gap-3">
                         <button
                           onClick={() => void save()}
@@ -413,6 +523,94 @@ export default function SettingsPage() {
                       </div>
                     </>
                   )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === 'currency' && (
+            <section className="rounded-xl border border-slate-200 bg-gray-50 p-4 sm:p-5 dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <h2 className="font-semibold text-lg">International Pricing (USD)</h2>
+              </div>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                India sees the ₹ price on each resource. Every other country sees the resource&apos;s $ price plus the tax and fees below — charged in USD through PayPal.
+              </p>
+
+              {pricingLoading ? (
+                <div className="flex justify-center py-10">
+                  <Loader2 className="animate-spin text-blue-600 dark:text-blue-400" />
+                </div>
+              ) : (
+                <div className="mt-5 space-y-4">
+                  {pricingError && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{pricingError}</p>}
+                  {pricingMessage && <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-700 flex items-center gap-2"><Check className="h-4 w-4" />{pricingMessage}</p>}
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-medium">
+                      Indian rupees per 1 USD (₹ rate)
+                      <input
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        value={pricing.usdRate}
+                        onChange={e => setPricing({ ...pricing, usdRate: e.target.value })}
+                        className={inputClass}
+                      />
+                      <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">
+                        Used only when a resource has no $ price of its own.
+                      </span>
+                    </label>
+                    <label className="text-sm font-medium">
+                      Tax (%) on USD price
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value={pricing.taxPercent}
+                        onChange={e => setPricing({ ...pricing, taxPercent: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="text-sm font-medium">
+                      Service / payment fee (%)
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value={pricing.feePercent}
+                        onChange={e => setPricing({ ...pricing, feePercent: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="text-sm font-medium">
+                      Fixed fee per order (USD)
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={pricing.feeFixedUsd}
+                        onChange={e => setPricing({ ...pricing, feeFixedUsd: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+
+                  <p className="rounded-md bg-slate-50 dark:bg-white/5 p-3 text-xs text-slate-600 dark:text-slate-300">
+                    Example: a $10.00 resource shows {pricing.taxPercent || 0}% tax and {pricing.feePercent || 0}% + ${Number(pricing.feeFixedUsd || 0).toFixed(2)} fee as separate lines on checkout, and the buyer is charged exactly that total.
+                  </p>
+
+                  <button
+                    onClick={() => void savePricing()}
+                    disabled={pricingSaving}
+                    className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 hover:bg-blue-600 transition-colors"
+                  >
+                    {pricingSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {pricingSaving ? 'Saving...' : 'Save Changes'}
+                  </button>
                 </div>
               )}
             </section>

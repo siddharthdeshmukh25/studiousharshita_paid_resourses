@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
         razorpay: { keyId: '', keySecret: '', webhookSecret: '' },
         payu: { key: '', salt: '' },
         cashfree: { clientId: '', clientSecret: '', webhookSecret: '' },
+        paypal: { clientId: '', clientSecret: '', environment: 'sandbox' },
       });
     }
 
@@ -38,6 +39,12 @@ export async function GET(request: NextRequest) {
         clientId: settings.cashfree.clientId,
         hasSecret: !!settings.cashfree.clientSecret,
         hasWebhookSecret: !!settings.cashfree.webhookSecret,
+      },
+      // Used automatically for visitors outside India (USD payments).
+      paypal: {
+        clientId: settings.paypal?.clientId || '',
+        hasSecret: !!settings.paypal?.clientSecret,
+        environment: settings.paypal?.environment || 'sandbox',
       },
     };
 
@@ -75,6 +82,11 @@ export async function PUT(request: NextRequest) {
           clientId: body.cashfree?.clientId || '',
           clientSecret: body.cashfree?.clientSecret || '',
           webhookSecret: body.cashfree?.webhookSecret || '',
+        },
+        paypal: {
+          clientId: body.paypal?.clientId || '',
+          clientSecret: body.paypal?.clientSecret || '',
+          environment: body.paypal?.environment === 'production' ? 'production' : 'sandbox',
         },
       });
     } else {
@@ -114,6 +126,18 @@ export async function PUT(request: NextRequest) {
         settings.cashfree.clientId = body.cashfree.clientId || settings.cashfree.clientId;
         settings.cashfree.clientSecret = body.cashfree.clientSecret || settings.cashfree.clientSecret;
         settings.cashfree.webhookSecret = body.cashfree.webhookSecret || settings.cashfree.webhookSecret;
+      }
+
+      // PayPal is kept separate from the domestic gateway: it is only ever used
+      // for international USD payments, so switching the ₹ gateway must not
+      // wipe these credentials.
+      if (body.paypal) {
+        settings.paypal = settings.paypal || { clientId: '', clientSecret: '', environment: 'sandbox' };
+        settings.paypal.clientId = body.paypal.clientId || settings.paypal.clientId || '';
+        settings.paypal.clientSecret = body.paypal.clientSecret || settings.paypal.clientSecret || '';
+        if (body.paypal.environment === 'production' || body.paypal.environment === 'sandbox') {
+          settings.paypal.environment = body.paypal.environment;
+        }
       }
 
       await settings.save();

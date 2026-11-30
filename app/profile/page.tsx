@@ -50,6 +50,7 @@ interface PurchasedResource {
   title: string;
   description: string;
   price: number;
+  priceUsd?: number | null;
   images?: string[];
   thumbnailUrl: string;
   category: string;
@@ -63,6 +64,7 @@ interface WishlistResource {
   title: string;
   thumbnailUrl: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   category: string;
   avgRating?: number;
@@ -541,6 +543,7 @@ export default function ProfilePage() {
                                 rating={r.avgRating || 0}
                                 reviewCount={r.totalReviews || 0}
                                 price={r.price}
+                                priceUsd={r.priceUsd}
                                 discount={r.discount}
                                 thumbnailUrl={r.thumbnailUrl}
                                 category={r.category}

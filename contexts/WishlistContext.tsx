@@ -12,6 +12,7 @@ interface WishlistItem {
         title: string;
         thumbnailUrl: string;
         price: number;
+        priceUsd?: number | null;
         discount?: number;
         category: string;
         avgRating?: number;

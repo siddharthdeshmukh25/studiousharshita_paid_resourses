@@ -11,11 +11,25 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { grantFilePermission } from '@/lib/drive/googleDrive';
 import { REFERRAL_COOKIE, recordReferralSale } from '@/lib/referrals';
+import { getClientIP, getCountryFromIP } from '@/lib/geoLocation';
+import { getPricingConfig } from '@/lib/pricing-server';
+import { resourceUsdPrice, round2, usdTotal } from '@/lib/currency';
+import { capturePaypalOrder, createPaypalOrder, paypalConfigured } from '@/lib/paypal';
 
 async function getPaymentSettings() {
   await connectDB();
   const settings = await PaymentSettings.findOne();
   return settings;
+}
+
+async function getClientCountry(request: NextRequest): Promise<string | null> {
+  try {
+    const ip = getClientIP(request);
+    if (!ip) return null;
+    return await getCountryFromIP(ip);
+  } catch {
+    return null;
+  }
 }
 
 async function getAuthenticatedUser() {
@@ -115,6 +129,69 @@ export async function POST(request: NextRequest) {
 
     const orderId = `${settings.gateway}_${Date.now()}_${randomUUID().replace(/-/g, '').slice(0, 10)}`;
     const returnUrl = `${request.nextUrl.origin}/payment/return?order_id={order_id}`;
+
+    // Visitors outside India pay in USD through PayPal. The USD price, tax and
+    // fees all come from the admin's settings, so the displayed total and the
+    // charged total are always the same numbers.
+    const country = await getClientCountry(request);
+    const isInternational = Boolean(country && country !== 'IN');
+
+    if (isInternational) {
+      const pricing = await getPricingConfig();
+      if (!paypalConfigured(settings.paypal)) {
+        return NextResponse.json(
+          { error: 'International (USD) payments are not configured yet. Please contact support.' },
+          { status: 503 }
+        );
+      }
+
+      const baseUsd = resourceUsdPrice(resource.price, resource.priceUsd, pricing);
+      const discountedUsd = resource.discount && resource.discount > 0
+        ? round2(baseUsd * (1 - resource.discount / 100))
+        : baseUsd;
+      const payableUsd = coupon
+        ? round2(discountedUsd * (1 - (coupon.discountPercentage ?? 0) / 100))
+        : discountedUsd;
+      const totals = usdTotal(payableUsd, pricing);
+
+      if (totals.total < 0.5) {
+        return NextResponse.json(
+          { error: 'The final amount is too small for an international payment.' },
+          { status: 400 }
+        );
+      }
+
+      const paypalOrder = await createPaypalOrder({
+        settings: settings.paypal,
+        amountUsd: totals.total,
+        description: `Purchase: ${resource.title}`,
+        invoiceId: orderId,
+        customId: `${user._id}:${resource._id}`,
+        returnUrl: `${request.nextUrl.origin}/payment/return?order_id=${encodeURIComponent(orderId)}`,
+        cancelUrl: `${request.nextUrl.origin}/resource/${resource._id}`,
+      });
+
+      await recordReferralSale({
+        referralCode: request.cookies.get(REFERRAL_COOKIE)?.value,
+        buyerId: user._id.toString(),
+        resourceId: resource._id.toString(),
+        orderRef: orderId,
+        // Referral earnings stay in ₹ — store the rupee value of the USD subtotal.
+        saleAmount: round2(totals.subtotal * pricing.usdRate),
+      });
+
+      return NextResponse.json({
+        gateway: 'paypal',
+        approvalUrl: paypalOrder.approvalUrl,
+        paymentSessionId: paypalOrder.paypalOrderId,
+        orderId,
+        amount: totals.total,
+        currency: 'USD',
+        breakdown: totals,
+        resourceTitle: resource.title,
+        resourceId: resource._id.toString(),
+      });
+    }
 
     let paymentResponse;
     let paymentSessionId;
@@ -222,8 +299,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const body = await request.json() as { orderId?: string; razorpayOrderId?: string; skipVerification?: boolean };
-    if (!body.orderId) return NextResponse.json({ error: 'Order ID is required.' }, { status: 400 });
+    const body = await request.json() as { orderId?: string; razorpayOrderId?: string; paypalOrderId?: string; skipVerification?: boolean };
+    if (!body.orderId && !body.paypalOrderId) return NextResponse.json({ error: 'Order ID is required.' }, { status: 400 });
 
     await connectDB();
     const user = await getAuthenticatedUser();
@@ -250,6 +327,97 @@ export async function PUT(request: NextRequest) {
         error: 'Payment failed. Please try again or contact support.',
         reason: order.captureFailureReason 
       }, { status: 400 });
+    }
+
+    // PayPal (international USD) capture
+    if (body.paypalOrderId) {
+      if (!paypalConfigured(settings.paypal)) {
+        return NextResponse.json({ error: 'PayPal is not configured.' }, { status: 500 });
+      }
+
+      const capture = await capturePaypalOrder({
+        settings: settings.paypal,
+        paypalOrderId: body.paypalOrderId,
+      });
+
+      if (capture.status !== 'COMPLETED') {
+        return NextResponse.json(
+          { success: false, error: `Payment status: ${capture.status}. Please wait or contact support.` },
+          { status: 202 }
+        );
+      }
+
+      const [paymentUserId, paymentResourceId] = capture.customId.split(':');
+      if (!paymentUserId || !paymentResourceId) {
+        return NextResponse.json({ error: 'Payment information incomplete.' }, { status: 400 });
+      }
+
+      // Only ever grant access to the user who owns this session.
+      if (paymentUserId !== user._id.toString()) {
+        console.error('PayPal payment user mismatch:', { sessionUserId: user._id.toString(), paymentUserId });
+        return NextResponse.json({ error: 'Payment does not belong to this account.' }, { status: 403 });
+      }
+
+      const paidOrderId = capture.invoiceId || body.orderId;
+
+      if (!order) {
+        order = await Order.findOne({ cashfreeOrderId: paidOrderId });
+      }
+
+      if (!order) {
+        order = await Order.create({
+          userId: paymentUserId,
+          resourceId: paymentResourceId,
+          cashfreeOrderId: paidOrderId,
+          cashfreePaymentId: capture.captureId,
+          amount: capture.amountUsd,
+          currency: 'USD',
+          status: 'completed',
+          gateway: 'paypal',
+          captureStatus: 'success',
+          paymentCaptured: true,
+        });
+        console.log('Created new PayPal order:', capture.captureId);
+      } else {
+        await Order.updateOne(
+          { _id: order._id },
+          {
+            status: 'completed',
+            captureStatus: 'success',
+            paymentCaptured: true,
+            cashfreePaymentId: capture.captureId,
+            amount: capture.amountUsd,
+            currency: 'USD',
+            gateway: 'paypal',
+          }
+        );
+        console.log('Updated existing order with PayPal capture:', capture.captureId);
+      }
+
+      const resource = await Resource.findById(paymentResourceId);
+      if (resource && !user.purchasedResources.some((item) => item.toString() === resource._id.toString())) {
+        user.purchasedResources.push(resource._id);
+        await user.save();
+
+        if (resource.linkType === 'google_drive' || resource.linkType === 'docs') {
+          try {
+            const adminWithDrive = await GoogleDriveCredentials.findOne({});
+            if (adminWithDrive) {
+              await grantFilePermission(resource.linkUrl, user.email, adminWithDrive.userId);
+            } else {
+              console.log('⚠️ No admin with Google Drive credentials found, skipping permission grant');
+            }
+          } catch (error) {
+            console.error('Error granting Google Drive permission:', error);
+          }
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Payment completed successfully',
+        paymentId: capture.captureId,
+      });
     }
 
     // Manual payment verification and capture

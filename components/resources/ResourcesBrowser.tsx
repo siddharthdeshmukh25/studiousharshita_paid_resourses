@@ -13,6 +13,7 @@ interface Resource {
   title: string;
   description: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   images?: string[];
   thumbnailUrl?: string;
@@ -336,6 +337,7 @@ export default function ResourcesBrowser() {
                     rating={resource.avgRating || 0}
                     reviewCount={resource.totalReviews || 0}
                     price={resource.price}
+                    priceUsd={resource.priceUsd}
                     discount={resource.discount}
                     thumbnailUrl={resource.thumbnailUrl}
                     images={resource.images}

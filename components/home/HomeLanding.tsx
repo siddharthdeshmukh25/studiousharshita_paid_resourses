@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ArrowUpRight, BookOpen, Check, Star } from 'lucide-react';
-import { formatPrice, discountedPrice } from '@/lib/format';
+import { discountedPrice } from '@/lib/format';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import Reveal from '@/components/ui/Reveal';
 
 interface Resource {
   _id: string;
   title: string;
   price: number;
+  priceUsd?: number | null;
   discount?: number;
   images?: string[];
   thumbnailUrl?: string;
@@ -96,6 +98,7 @@ const TICKER_ITEMS = [
  */
 export default function HomeLanding() {
   const router = useRouter();
+  const { format } = useCurrency();
   const [paidResources, setPaidResources] = useState<Resource[]>([]);
   const [freeResources, setFreeResources] = useState<Resource[]>([]);
   const [loading, setLoading] = useState(true);
@@ -376,8 +379,11 @@ export default function HomeLanding() {
                                     <span className="text-base font-extrabold text-[var(--accent)] sm:text-lg">Free</span>
                                   ) : (
                                     <>
-                                      {hasDiscount && <span className="text-xs text-[#A29785] line-through">{formatPrice(resource.price)}</span>}
-                                      <span className="text-base font-extrabold text-[#1A1A1A] sm:text-lg">{formatPrice(finalPrice)}</span>
+                                      {hasDiscount && <span className="text-xs text-[#A29785] line-through">{format(resource.price, resource.priceUsd)}</span>}
+                                      <span className="text-base font-extrabold text-[#1A1A1A] sm:text-lg">{format(
+                                        finalPrice,
+                                        resource.priceUsd ? Math.round(resource.priceUsd * (hasDiscount ? 1 - discountValue / 100 : 1) * 100) / 100 : null
+                                      )}</span>
                                     </>
                                   )}
                                   {(resource.totalReviews || 0) > 0 && (

@@ -30,13 +30,15 @@ function PaymentReturnContent() {
     const verifyPayment = async () => {
       const orderId = searchParams.get('order_id');
       const razorpayOrderId = searchParams.get('razorpay_order_id');
-      if (!orderId) { setState('error'); setMessage('We could not identify this payment order.'); return; }
+      // PayPal appends its own order id as `token` to the return URL.
+      const paypalOrderId = searchParams.get('token') || searchParams.get('paypal_order_id') || undefined;
+      if (!orderId && !paypalOrderId) { setState('error'); setMessage('We could not identify this payment order.'); return; }
 
       console.log('Payment return for order:', orderId, 'Razorpay order ID:', razorpayOrderId);
 
       // Store order details for display
       setOrderDetails({
-        orderId,
+        orderId: orderId || 'PayPal order',
         razorpayOrderId: razorpayOrderId || undefined,
       });
 
@@ -45,7 +47,7 @@ function PaymentReturnContent() {
         const response = await fetch('/api/checkout', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderId, razorpayOrderId }),
+          body: JSON.stringify({ orderId, razorpayOrderId, paypalOrderId }),
         });
 
         const data = await response.json();

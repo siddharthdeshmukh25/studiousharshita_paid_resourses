@@ -15,6 +15,7 @@ interface WishlistItem {
     title: string;
     thumbnailUrl: string;
     price: number;
+    priceUsd?: number | null;
     discount?: number;
     category: string;
     avgRating?: number;
@@ -81,6 +82,7 @@ export default function WishlistPage() {
                   rating={typeof item.resourceId === 'string' ? 0 : (item.resourceId.avgRating || 0)}
                   reviewCount={typeof item.resourceId === 'string' ? 0 : (item.resourceId.totalReviews || 0)}
                   price={typeof item.resourceId === 'string' ? 0 : item.resourceId.price}
+                  priceUsd={typeof item.resourceId === 'string' ? null : item.resourceId.priceUsd}
                   discount={typeof item.resourceId === 'string' ? undefined : item.resourceId.discount}
                   thumbnailUrl={typeof item.resourceId === 'string' ? undefined : item.resourceId.thumbnailUrl}
                   category={typeof item.resourceId === 'string' ? undefined : item.resourceId.category}

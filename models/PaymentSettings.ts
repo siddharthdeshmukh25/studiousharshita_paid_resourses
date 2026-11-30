@@ -17,6 +17,12 @@ export interface IPaymentSettings extends Document {
     clientSecret: string;
     webhookSecret: string;
   };
+  /** Used automatically for visitors outside India (USD payments). */
+  paypal: {
+    clientId: string;
+    clientSecret: string;
+    environment: 'sandbox' | 'production';
+  };
   updatedAt: Date;
 }
 
@@ -44,6 +50,11 @@ const PaymentSettingsSchema = new Schema<IPaymentSettings>({
     clientId: { type: String, default: '' },
     clientSecret: { type: String, default: '' },
     webhookSecret: { type: String, default: '' },
+  },
+  paypal: {
+    clientId: { type: String, default: '' },
+    clientSecret: { type: String, default: '' },
+    environment: { type: String, enum: ['sandbox', 'production'], default: 'sandbox' },
   },
   updatedAt: { type: Date, default: Date.now },
 });
