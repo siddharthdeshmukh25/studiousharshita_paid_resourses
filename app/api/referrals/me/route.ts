@@ -30,7 +30,7 @@ export async function GET() {
     const [code, settings] = await Promise.all([ensureReferralCode(referrerId), getReferralSettings()]);
     if (!code) return NextResponse.json({ error: 'Could not create referral code.' }, { status: 500 });
 
-    const resources = await Resource.find({ price: { $gt: 0 }, referralEnabled: { $ne: false } })
+    const resources = await Resource.find({ price: { $gt: 0 }, referralEnabled: { $ne: false }, deletedAt: null, status: { $ne: 'draft' } })
       .select('title thumbnailUrl price discount referralEnabled referralPercent')
       .sort({ createdAt: -1 })
       .lean();

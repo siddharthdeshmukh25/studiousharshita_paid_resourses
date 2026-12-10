@@ -25,12 +25,20 @@ export async function GET(
       );
     }
 
+    const isAdminViewer = await hasAdminSession(request);
+    // Drafts and resources in the recycle bin are private to the admin panel.
+    if (!isAdminViewer && (resource.status === 'draft' || resource.deletedAt)) {
+      return NextResponse.json(
+        { error: 'Resource not found' },
+        { status: 404 }
+      );
+    }
+
     // Never expose the delivery link to the public — access is granted through
     // the authenticated download / open-drive endpoints. Admins keep it so the
     // admin panel can render the link when editing.
-    const isAdmin = await hasAdminSession(request);
     const resourceObj: any = resource.toJSON();
-    if (!isAdmin) {
+    if (!isAdminViewer) {
       delete resourceObj.linkUrl;
       delete resourceObj.linkType;
     }
@@ -63,10 +71,20 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
 
-    // Validate images array
-    if (!body.images || !Array.isArray(body.images) || body.images.length === 0 || body.images.length > 5) {
+    // Drafts only need a title; published resources keep the full validation.
+    const status: 'draft' | 'published' = body.status === 'draft' ? 'draft' : 'published';
+    const isDraft = status === 'draft';
+
+    if (isDraft) {
+      if (!body.title || !String(body.title).trim()) {
+        return NextResponse.json(
+          { error: 'A title is needed to save a draft.' },
+          { status: 400 }
+        );
+      }
+    } else if (!body.images || !Array.isArray(body.images) || body.images.length === 0 || body.images.length > 10) {
       return NextResponse.json(
-        { error: 'Invalid images array (must have 1-5 images)' },
+        { error: 'Invalid images array (must have 1-10 images)' },
         { status: 400 }
       );
     }
@@ -82,7 +100,7 @@ export async function PUT(
       )
     );
     const linkUrl = typeof body.linkUrl === 'string' ? body.linkUrl : '';
-    if (!linkUrl && bundleIds.length === 0) {
+    if (!isDraft && !linkUrl && bundleIds.length === 0) {
       return NextResponse.json(
         { error: 'A delivery link is required (or add bundle contents to keep it a combo pack).' },
         { status: 400 }
@@ -91,7 +109,7 @@ export async function PUT(
 
     // Keep credential validation for paid resources only. Free resources can
     // point to a publicly shared Drive/Docs link.
-    const isPaidResource = Number(body.price) > 0;
+    const isPaidResource = !isDraft && Number(body.price) > 0;
     if (isPaidResource && (body.linkType === 'google_drive' || body.linkType === 'docs')) {
       const session = await getServerSession(authOptions);
       console.log('Session user email:', session?.user?.email);
@@ -121,25 +139,28 @@ export async function PUT(
       }
     }
 
-    console.log('Updating resource with images:', body.images);
+    const safeImages = Array.isArray(body.images)
+      ? body.images.filter((url: unknown) => typeof url === 'string' && url.trim()).slice(0, 10)
+      : [];
 
     const resource = await Resource.findByIdAndUpdate(
       id,
       {
-        title: body.title,
-        description: body.description,
-        price: body.price,
+        title: String(body.title).trim(),
+        description: body.description || '',
+        price: Number(body.price) || 0,
         priceUsd: Number.isFinite(Number(body.priceUsd)) && Number(body.priceUsd) > 0 ? Number(body.priceUsd) : null,
-        discount: body.discount,
-        images: body.images,
+        discount: body.discount || 0,
+        images: safeImages,
         // Keep the first image as the canonical thumbnail so share previews
         // (og:image) keep working if the admin reorders the gallery.
-        thumbnailUrl: body.images[0],
-        linkType: body.linkType,
+        thumbnailUrl: safeImages[0],
+        linkType: body.linkType || 'notion',
         linkUrl: linkUrl || '',
-        category: body.category,
+        category: body.category || 'Uncategorized',
         sampleUrl: typeof body.sampleUrl === 'string' && body.sampleUrl.trim() ? body.sampleUrl.trim() : undefined,
         bundleResourceIds: bundleIds,
+        status,
       },
       { returnDocument: 'after' }
     );
@@ -150,8 +171,6 @@ export async function PUT(
         { status: 404 }
       );
     }
-
-    console.log('Updated resource images:', resource.images);
 
     return NextResponse.json({ resource: resource.toJSON() });
   } catch (error) {
@@ -180,7 +199,12 @@ export async function DELETE(
     await connectDB();
 
     const { id } = await params;
-    const resource = await Resource.findByIdAndDelete(id);
+    // Soft delete: the resource goes to the recycle bin and can be restored.
+    const resource = await Resource.findByIdAndUpdate(
+      id,
+      { deletedAt: new Date(), status: 'draft' },
+      { returnDocument: 'after' }
+    );
 
     if (!resource) {
       return NextResponse.json(

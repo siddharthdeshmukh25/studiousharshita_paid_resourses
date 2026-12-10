@@ -11,6 +11,10 @@ const SiteSettingsSchema = new Schema(
       enabled: { type: Boolean, default: true },
       defaultPercent: { type: Number, min: 0, max: 100, default: 10 },
     },
+    // Recycle bin. autoDeleteDays 0 means items stay until deleted by hand.
+    recycleBin: {
+      autoDeleteDays: { type: Number, min: 0, max: 365, default: 0 },
+    },
     // International (USD) pricing. India pays in ₹; every other country pays in
     // $ with this rate, tax and fee applied automatically.
     pricing: {

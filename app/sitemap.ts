@@ -43,7 +43,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // build without env vars) we still ship a valid sitemap instead of failing the build.
   try {
     await connectDB();
-    const resources = await Resource.find({}).select('_id updatedAt').lean<{ _id: { toString(): string }; updatedAt?: Date }[]>();
+    // Drafts and binned resources have no public page, so keep them out of the sitemap.
+    const resources = await Resource.find({ deletedAt: null, status: { $ne: 'draft' } }).select('_id updatedAt').lean<{ _id: { toString(): string }; updatedAt?: Date }[]>();
 
     entries.push(
       ...resources.map((resource) => ({

@@ -28,10 +28,15 @@ export async function GET(request: NextRequest) {
 
     console.log('API Request - Category:', category, 'Search:', search, 'Sort:', sort);
 
-    let query: Record<string, unknown> = {};
+    // Deleted resources live in the recycle bin and drafts stay private. The
+    // admin panel can see both; public visitors only see live resources.
+    let query: Record<string, unknown> = { deletedAt: null };
+    if (!isAdmin) {
+      query.status = { $ne: 'draft' };
+    }
     
     if (category && category !== 'All') {
-      query = { category };
+      query = { ...query, category };
       console.log('Category Query:', query);
     }
     
@@ -158,9 +163,20 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { title, description, price, priceUsd, discount, images, linkType, linkUrl, category, sampleUrl, bundleResourceIds } = body;
 
-    if (!title || !description || price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0 || !images || !Array.isArray(images) || images.length === 0 || images.length > 5 || !linkType || !category) {
+    // Drafts only need a title — the rest can be filled in later.
+    const status: 'draft' | 'published' = body.status === 'draft' ? 'draft' : 'published';
+    const isDraft = status === 'draft';
+
+    if (isDraft) {
+      if (!title || !String(title).trim()) {
+        return NextResponse.json(
+          { error: 'A title is needed to save a draft.' },
+          { status: 400 }
+        );
+      }
+    } else if (!title || !description || price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0 || !images || !Array.isArray(images) || images.length === 0 || images.length > 10 || !linkType || !category) {
       return NextResponse.json(
-        { error: 'Missing required fields or invalid images array (must have 1-5 images)' },
+        { error: 'Missing required fields or invalid images array (must have 1-10 images)' },
         { status: 400 }
       );
     }
@@ -170,7 +186,7 @@ export async function POST(request: NextRequest) {
     const bundleIds = Array.isArray(bundleResourceIds)
       ? Array.from(new Set(bundleResourceIds.filter((rid: unknown) => typeof rid === 'string' && mongoose.Types.ObjectId.isValid(rid))))
       : [];
-    if (!linkUrl && bundleIds.length === 0) {
+    if (!isDraft && !linkUrl && bundleIds.length === 0) {
       return NextResponse.json(
         { error: 'A delivery link is required (or add bundle contents to create a combo pack).' },
         { status: 400 }
@@ -184,7 +200,7 @@ export async function POST(request: NextRequest) {
 
     // Paid Drive resources need the admin's Google credentials. Free resources
     // can use a publicly shared Drive/Docs link without that connection.
-    const isPaidResource = Number(price) > 0;
+    const isPaidResource = !isDraft && Number(price) > 0;
     if (isPaidResource && (linkType === 'google_drive' || linkType === 'docs')) {
       const session = await getServerSession(authOptions);
       console.log('Session user email:', session?.user?.email);
@@ -214,22 +230,28 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const safeImages = Array.isArray(images)
+      ? images.filter((url: unknown) => typeof url === 'string' && url.trim()).slice(0, 10)
+      : [];
+
     const resource = await Resource.create({
-      title,
-      description,
-      price,
+      title: String(title).trim(),
+      description: description || '',
+      price: Number(price) || 0,
       // USD price for visitors outside India (empty → ₹ ÷ rate at checkout).
       priceUsd: Number.isFinite(Number(priceUsd)) && Number(priceUsd) > 0 ? Number(priceUsd) : null,
       discount: discount || 0,
-      images,
+      images: safeImages,
       // Keep the first image as the canonical thumbnail — the SEO layout and
       // admin fallbacks read it when rendering share previews.
-      thumbnailUrl: images[0],
-      linkType,
+      thumbnailUrl: safeImages[0],
+      linkType: linkType || 'notion',
       linkUrl: linkUrl || '',
-      category,
+      category: category || 'Uncategorized',
       sampleUrl: typeof sampleUrl === 'string' && sampleUrl.trim() ? sampleUrl.trim() : undefined,
       bundleResourceIds: bundleIds,
+      status,
+      deletedAt: null,
     });
 
     // Convert to plain JSON

@@ -267,7 +267,8 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
       <style jsx global>{`
         .rich-text-editor .ProseMirror {
-          height: 250px;
+          min-height: 150px;
+          max-height: 260px;
           overflow-y: auto;
           padding: 1rem;
         }

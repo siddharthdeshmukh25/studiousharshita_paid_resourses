@@ -48,9 +48,13 @@ export async function GET(
     const projection = 'title description price discount images thumbnailUrl category';
     const MAX_RELATED = 8;
 
+    // Only live, published resources are recommended — never drafts or the bin.
+    const liveFilter = { deletedAt: null, status: { $ne: 'draft' as const } };
+
     const sameCategory = await Resource.find({
       _id: { $nin: excludedIds.map((rid) => new mongoose.Types.ObjectId(rid)) },
       category: current.category,
+      ...liveFilter,
     })
       .sort({ createdAt: -1 })
       .limit(MAX_RELATED)
@@ -63,6 +67,7 @@ export async function GET(
       const fillIds = excludedIds.concat(related.map((r) => r._id.toString()));
       const fill = await Resource.find({
         _id: { $nin: fillIds.map((rid) => new mongoose.Types.ObjectId(rid)) },
+        ...liveFilter,
       })
         .sort({ createdAt: -1 })
         .limit(MAX_RELATED - related.length)

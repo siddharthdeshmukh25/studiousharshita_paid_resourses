@@ -17,6 +17,10 @@ interface IResource {
   sampleUrl?: string;
   /** Set when this resource is a bundle: the resources bundled inside it. Buying the bundle grants access to every child. */
   bundleResourceIds?: mongoose.Types.ObjectId[];
+  /** Drafts are only visible in the admin panel; published resources are public. */
+  status?: 'draft' | 'published';
+  /** Soft delete: the resource is moved to the recycle bin instead of removed. */
+  deletedAt?: Date | null;
   /** Referral commission. Disabled resources give no referral earnings. */
   referralEnabled?: boolean;
   /** Per-resource commission %. Empty means use the site default. */
@@ -33,7 +37,9 @@ const ResourceSchema = new Schema<IResource>(
     },
     description: {
       type: String,
-      required: true,
+      // Drafts can be saved with only a title.
+      required: false,
+      default: '',
     },
     price: {
       type: Number,
@@ -56,9 +62,9 @@ const ResourceSchema = new Schema<IResource>(
       default: [],
       validate: {
         validator: function(v: string[]) {
-          return v.length <= 5;
+          return v.length <= 10;
         },
-        message: 'Resource can have maximum 5 images',
+        message: 'Resource can have maximum 10 images',
       },
     },
     thumbnailUrl: {
@@ -72,7 +78,8 @@ const ResourceSchema = new Schema<IResource>(
     },
     linkUrl: {
       type: String,
-      required: true,
+      required: false,
+      default: '',
     },
     category: {
       type: String,
@@ -87,6 +94,15 @@ const ResourceSchema = new Schema<IResource>(
       ref: 'Resource',
       required: false,
       default: [],
+    },
+    status: {
+      type: String,
+      enum: ['draft', 'published'],
+      default: 'published',
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
     },
     referralEnabled: {
       type: Boolean,
