@@ -140,7 +140,8 @@ export default function HomeLanding() {
   // Live numbers from the API; friendly defaults while loading / on failure.
   const statsItems = [
     { value: `${Math.max(stats?.totalResources ?? 0, 0)}${stats ? '' : '+'}`, label: 'study resources' },
-    { value: stats ? `${stats.totalStudents.toLocaleString('en-IN')}+` : 'growing', label: 'students helped' },
+    // Fixed public number, not the registered user count.
+    { value: '39k+', label: 'students helped' },
     { value: stats && stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)}★` : 'new', label: 'average rating' },
   ];
 
