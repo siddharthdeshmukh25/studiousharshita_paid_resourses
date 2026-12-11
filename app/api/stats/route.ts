@@ -23,7 +23,8 @@ export async function GET() {
     await connectDB();
 
     const [totalResources, totalUsers, ratingAgg, topReviews] = await Promise.all([
-      Resource.countDocuments({}),
+      // Home page counts only what visitors can open: no drafts, no deleted items.
+      Resource.countDocuments({ status: { $ne: 'draft' }, deletedAt: null }),
       User.countDocuments({ role: 'user' }),
       Review.aggregate<{ avg: number; count: number }>([
         { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },

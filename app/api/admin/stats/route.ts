@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
     // Get total users count
     const totalUsers = await User.countDocuments();
 
-    // Get total active resources count
-    const totalResources = await Resource.countDocuments();
+    // Live resources: published and not in the recycle bin.
+    const totalResources = await Resource.countDocuments({ status: { $ne: 'draft' }, deletedAt: null });
 
     // Get total orders count for debugging
     const totalOrders = await Order.countDocuments();
