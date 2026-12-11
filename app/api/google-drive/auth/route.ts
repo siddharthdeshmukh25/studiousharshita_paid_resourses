@@ -60,6 +60,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(buildReturnUrl(state, { error }), request.url));
   }
 
+  if (!code && !error) {
+    // Google Drive connect is under maintenance: block new connections for now.
+    return NextResponse.redirect(
+      new URL('/admin/settings?tab=google-drive&error=maintenance', request.url)
+    );
+  }
+
   if (!code) {
     // Redirect to Google OAuth consent screen
     const session = await getServerSession(authOptions);

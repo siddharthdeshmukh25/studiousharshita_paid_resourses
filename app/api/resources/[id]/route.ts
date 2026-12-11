@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/mongodb';
 import Resource from '@/models/Resource';
-import User from '@/models/User';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { hasValidCredentials } from '@/lib/drive/tokenManager';
 import { hasAdminSession } from '@/lib/auth/admin';
 import mongoose from 'mongoose';
 
@@ -104,37 +100,8 @@ export async function PUT(
       );
     }
 
-    // Keep credential validation for paid resources only. Free resources can
-    // point to a publicly shared Drive/Docs link.
-    const isPaidResource = !isDraft && Number(body.price) > 0;
-    if (isPaidResource && (body.linkType === 'google_drive' || body.linkType === 'docs')) {
-      const session = await getServerSession(authOptions);
-      console.log('Session user email:', session?.user?.email);
-      
-      const adminUser = await User.findOne({ email: session?.user?.email });
-      console.log('Admin user found:', adminUser ? 'Yes' : 'No');
-      console.log('Admin user email:', adminUser?.email);
-      console.log('Admin user role:', adminUser?.role);
-      
-      if (!adminUser) {
-        return NextResponse.json(
-          { error: 'User not found. Please login to update resources.' },
-          { status: 401 }
-        );
-      }
-      
-      // Check separate GoogleDriveCredentials collection
-      const userId = adminUser._id.toString();
-      const hasValidCreds = await hasValidCredentials(userId);
-      console.log('Has valid Google Drive credentials:', hasValidCreds);
-      
-      if (!hasValidCreds) {
-        return NextResponse.json(
-          { error: 'Google Drive is not connected. Please connect your Google Drive account in Settings before adding Google Drive resources.' },
-          { status: 400 }
-        );
-      }
-    }
+    // Google Drive connect is under maintenance: do not block resource updates
+    // on Drive credentials. Any Drive / Docs link can be saved as before.
 
     const safeImages = Array.isArray(body.images)
       ? body.images.filter((url: unknown) => typeof url === 'string' && url.trim())

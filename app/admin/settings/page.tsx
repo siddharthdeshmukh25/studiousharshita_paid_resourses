@@ -294,19 +294,28 @@ export default function SettingsPage() {
           <nav className="flex gap-1 overflow-x-auto">
             {tabs.map((tab) => {
               const Icon = tab.icon;
+              // Google Drive connect is paused (under maintenance) for now.
+              const disabled = tab.id === 'google-drive';
               return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
+                  disabled={disabled}
+                  title={disabled ? 'Google Drive connect is under maintenance' : undefined}
                   className={`flex items-center gap-1.5 px-3 py-2.5 text-xs sm:gap-2 sm:px-4 sm:py-3 sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
                     activeTab === tab.id
                       ? 'border-blue-500 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20'
                       : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
+                  } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <Icon className="h-4 w-4" />
                   <span className="hidden sm:inline">{tab.label}</span>
                   <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                  {disabled && (
+                    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                      Maintenance
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -641,137 +650,17 @@ export default function SettingsPage() {
 
 
           {activeTab === 'google-drive' && (
-            <section className="rounded-xl border border-slate-200 bg-gray-50 p-4 sm:p-5 dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex items-center gap-2 mb-4">
-                <HardDrive className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                <h2 className="font-semibold text-lg">Google Drive Integration</h2>
+            <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5 dark:border-amber-500/30 dark:bg-amber-900/20">
+              <div className="flex items-center gap-2 mb-3">
+                <HardDrive className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                <h2 className="font-semibold text-lg text-amber-900 dark:text-amber-200">Google Drive Connect — Under Maintenance</h2>
               </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-                Connect your Google Drive to store and manage resources. Sign in with Google — the server manages OAuth credentials automatically.
+              <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-300">
+                Google Drive connect is paused for now while we fix this feature. You cannot connect, reconnect or disconnect Drive from here until it is back.
               </p>
-              
-              {driveError && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 mb-4">{driveError}</p>}
-              {driveMessage && <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-700 flex items-center gap-2 mb-4"><Check className="h-4 w-4" />{driveMessage}</p>}
-
-              {driveLoading ? (
-                <div className="flex justify-center py-10">
-                  <Loader2 className="animate-spin text-blue-600 dark:text-blue-400" />
-                </div>
-              ) : (
-                <>
-                  {/* Connection Status */}
-                  <div className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg border ${
-                    driveStatus?.connected
-                      ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-500/30'
-                      : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-gray-700'
-                  }`}>
-                    <div className="flex items-center gap-3">
-                      <span className={`w-3 h-3 rounded-full shrink-0 ${driveStatus?.connected ? 'bg-blue-500' : 'bg-gray-400'}`}></span>
-                      <div>
-                        <p className="font-medium text-sm text-gray-900 dark:text-gray-100">
-                          {driveStatus?.connected ? 'Google Drive Connected' : 'Google Drive Not Connected'}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          {driveStatus?.connected
-                            ? `Connected as ${driveStatus.email || 'your Google account'}`
-                            : 'Connect your Google Drive to enable secure file sharing'}
-                        </p>
-                      </div>
-                    </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium self-start sm:self-auto ${
-                      driveStatus?.connected
-                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                    }`}>
-                      {driveStatus?.connected ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-
-                  {driveStatus?.connected && (
-                    <>
-                      <div className="grid gap-3 sm:grid-cols-2 mt-4">
-                        <div className="bg-slate-50 dark:bg-white/5 rounded-lg p-4">
-                          <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Connected account</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100 break-all">{driveStatus.email}</p>
-                        </div>
-                        <div className="bg-slate-50 dark:bg-white/5 rounded-lg p-4">
-                          <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Access token</p>
-                          <p className={`mt-1 text-sm font-semibold ${driveStatus.hasRefreshToken ? 'text-gray-900 dark:text-gray-100' : 'text-amber-600'}`}>
-                            {driveStatus.hasRefreshToken ? 'Auto-refresh enabled' : 'Refresh token missing — reconnect needed'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {driveStatus.scope && (
-                        <div className="bg-slate-50 dark:bg-white/5 rounded-lg p-4 mt-3">
-                          <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Granted permissions</p>
-                          <p className="mt-1 text-xs font-mono text-slate-600 dark:text-slate-300 break-all">{driveStatus.scope}</p>
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {/* Actions */}
-                  <div className="flex flex-col sm:flex-row gap-3 mt-5">
-                    {!driveStatus?.connected ? (
-                      <button
-                        onClick={connectDrive}
-                        className="inline-flex items-center justify-center gap-2.5 rounded-md border-2 border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 hover:border-blue-400 hover:bg-blue-50 transition-colors"
-                      >
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-                          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
-                          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                          <path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18A10.97 10.97 0 001 12c0 1.77.42 3.45 1.18 4.94l3.66-2.84z" />
-                          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                        </svg>
-                        Connect with Google
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          onClick={connectDrive}
-                          className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-600 transition-colors"
-                        >
-                          <HardDrive className="h-4 w-4" />
-                          Reconnect
-                        </button>
-                        <button
-                          onClick={disconnectDrive}
-                          disabled={driveLoading}
-                          className="inline-flex items-center justify-center gap-2 rounded-md border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors"
-                        >
-                          Disconnect
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Server configuration */}
-                  <div className="rounded-lg border border-slate-200 dark:border-gray-700 p-4 mt-6 space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Server configuration</h3>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Active Client ID (managed by server)</p>
-                        <p className="mt-1 text-sm font-mono text-slate-700 dark:text-slate-300 break-all">
-                          {driveStatus?.clientId || 'Not configured — add GOOGLE_CLIENT_ID to your environment'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Authorized redirect URI</p>
-                        <p className="mt-1 text-sm font-mono text-slate-700 dark:text-slate-300 break-all">
-                          {driveStatus?.redirectUri || 'Loading…'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-900/20">
-                      <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-                        <span className="font-semibold">Keep your connection alive:</span> add the redirect URI above to your Google Cloud Console OAuth client, enable the Google Drive API, and set the OAuth consent screen publishing status to{' '}
-                        <span className="font-semibold">In production</span>. Testing-mode apps get refresh tokens that expire after 7 days.
-                      </p>
-                    </div>
-                  </div>
-                </>
-              )}
+              <p className="mt-2 text-sm leading-relaxed text-amber-800 dark:text-amber-300">
+                Adding and editing resources still works normally. You can paste any Drive, Docs or Notion link on a resource.
+              </p>
             </section>
           )}
         </div>

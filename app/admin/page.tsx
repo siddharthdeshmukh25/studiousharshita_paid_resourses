@@ -2041,58 +2041,11 @@ function AdminPageContent() {
                     </div>
                   </div>
 
-                  <div className="flex justify-center gap-4">
-                    {!googleDriveConnected ? (
-                      <button
-                        onClick={() => {
-                          window.location.href = '/api/google-drive/auth';
-                        }}
-                        className="flex items-center gap-3 bg-white border-2 border-gray-300 hover:border-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 px-8 py-4 rounded-xl transition-all shadow-sm hover:shadow-md"
-                      >
-                        <svg className="h-7 w-7 text-gray-700" viewBox="0 0 24 24" fill="currentColor">
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
-                        </svg>
-                        <span className="font-semibold text-gray-800">Connect Google Drive</span>
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          onClick={async () => {
-                            try {
-                              const response = await fetch('/api/google-drive/status', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ connected: false }),
-                              });
-                              if (response.ok) {
-                                setGoogleDriveConnected(false);
-                                alert('Google Drive disconnected successfully');
-                              }
-                            } catch (error) {
-                              console.error('Failed to disconnect Google Drive');
-                              alert('Failed to disconnect Google Drive');
-                            }
-                          }}
-                          className="flex items-center gap-3 bg-red-50 border-2 border-red-200 hover:border-red-300 hover:bg-red-100 px-6 py-4 rounded-xl transition-all shadow-sm hover:shadow-md"
-                        >
-                          <svg className="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                          </svg>
-                          <span className="font-semibold text-red-700">Disconnect</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            window.location.href = '/api/google-drive/auth';
-                          }}
-                          className="flex items-center gap-3 bg-blue-50 border-2 border-blue-200 hover:border-blue-300 hover:bg-blue-100 px-6 py-4 rounded-xl transition-all shadow-sm hover:shadow-md"
-                        >
-                          <svg className="h-6 w-6 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
-                          </svg>
-                          <span className="font-semibold text-blue-700">Reconnect</span>
-                        </button>
-                      </>
-                    )}
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-900/20">
+                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">Google Drive connect is under maintenance</p>
+                    <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+                      This feature is paused for now. You cannot connect or disconnect Google Drive until it is back.
+                    </p>
                   </div>
 
                   <div className="text-center text-sm text-gray-500 mt-5">
