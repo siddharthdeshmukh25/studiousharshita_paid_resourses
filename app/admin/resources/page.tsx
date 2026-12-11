@@ -388,17 +388,8 @@ function ResourcesPageContent() {
   const handleImageUpload = async (files: File[]) => {
     if (files.length === 0) return;
 
-    const remaining = Math.max(0, 10 - newResource.images.length);
-    const selected = files.slice(0, remaining);
-    if (selected.length === 0) {
-      setError('Maximum 10 images allowed.');
-      return;
-    }
-    if (files.length > remaining) {
-      setError(`Only ${remaining} more image${remaining === 1 ? '' : 's'} can be added (maximum 10).`);
-    } else {
-      setError(null);
-    }
+    const selected = files;
+    setError(null);
 
     setNewResource((current) => ({ ...current, uploadingImage: true }));
     setUploadProgress({ done: 0, total: selected.length });
@@ -458,10 +449,6 @@ function ResourcesPageContent() {
     } else {
       if (newResource.images.length === 0) {
         setError('Please add at least one image.');
-        return;
-      }
-      if (newResource.images.length > 10) {
-        setError('Maximum 10 images allowed.');
         return;
       }
       if (!newResource.linkUrl && (!newResource.isBundle || newResource.bundleResourceIds.length === 0)) {
@@ -1218,7 +1205,7 @@ function ResourcesPageContent() {
                 <div className="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
                   <div className="mb-3">
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100">Resource Images (Up to 10)</h3>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">Add up to 10 images to showcase your resource.</p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">Add as many images as you want to showcase your resource.</p>
                   </div>
 
                   {/* Image Grid */}
@@ -1249,7 +1236,7 @@ function ResourcesPageContent() {
                   )}
 
                   {/* Add Image Section */}
-                  {newResource.images.length < 10 && (
+                  {(
                     <>
                       <div className="grid grid-cols-2 gap-2">
                         <label className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm font-medium transition-all ${newImageInputType === 'url' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 shadow-sm' : 'border-slate-200 dark:border-gray-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-gray-400 hover:border-slate-300 dark:hover:border-gray-600'}`}>
@@ -1320,7 +1307,7 @@ function ResourcesPageContent() {
                               disabled={newResource.uploadingImage}
                               className="block w-full text-sm text-slate-600 dark:text-gray-400 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-2.5 file:font-medium file:text-white hover:file:bg-blue-700 disabled:cursor-not-allowed"
                             />
-                            <p className="mt-2 text-xs text-slate-500 dark:text-gray-400">You can select up to {Math.max(0, 10 - newResource.images.length)} image(s) at once.</p>
+                            <p className="mt-2 text-xs text-slate-500 dark:text-gray-400">You can select as many images as you want at once.</p>
                             {newResource.uploadingImage && uploadProgress && (
                               <div className="mt-3">
                                 <div className="flex items-center justify-between text-xs font-medium text-blue-700 dark:text-blue-400">
@@ -1346,9 +1333,6 @@ function ResourcesPageContent() {
                     </>
                   )}
 
-                  {newResource.images.length >= 10 && (
-                    <p className="mt-4 text-sm text-amber-600 dark:text-amber-400 font-medium">Maximum 10 images reached. Remove an image to add another.</p>
-                  )}
                 </div>
 
                 <div className="rounded-lg border border-blue-100 dark:border-blue-900/30 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-900 p-5 shadow-sm">

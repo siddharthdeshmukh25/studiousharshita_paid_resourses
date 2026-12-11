@@ -60,12 +60,6 @@ const ResourceSchema = new Schema<IResource>(
       type: [String],
       required: false,
       default: [],
-      validate: {
-        validator: function(v: string[]) {
-          return v.length <= 10;
-        },
-        message: 'Resource can have maximum 10 images',
-      },
     },
     thumbnailUrl: {
       type: String,

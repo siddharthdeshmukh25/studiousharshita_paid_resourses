@@ -174,11 +174,27 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-    } else if (!title || !description || price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0 || !images || !Array.isArray(images) || images.length === 0 || images.length > 10 || !linkType || !category) {
-      return NextResponse.json(
-        { error: 'Missing required fields or invalid images array (must have 1-10 images)' },
-        { status: 400 }
-      );
+    } else {
+      // Add images without any limit. Report one missing field at a time so the
+      // admin knows exactly what to fix.
+      const missing =
+        !title || !String(title).trim()
+          ? 'A title is required.'
+          : !images || !Array.isArray(images) || images.length === 0
+            ? 'Please add at least one image.'
+            : !linkType
+              ? 'A delivery link type is required.'
+              : !category
+                ? 'A category is required.'
+                : price === undefined || price === null || Number.isNaN(Number(price)) || Number(price) < 0
+                  ? 'A valid price is required.'
+                  : !description || !String(description).trim()
+                    ? 'A description is required.'
+                    : '';
+
+      if (missing) {
+        return NextResponse.json({ error: missing }, { status: 400 });
+      }
     }
 
     // Bundles: optional list of child resources. Non-bundles keep the old rule:
@@ -231,7 +247,7 @@ export async function POST(request: NextRequest) {
     }
 
     const safeImages = Array.isArray(images)
-      ? images.filter((url: unknown) => typeof url === 'string' && url.trim()).slice(0, 10)
+      ? images.filter((url: unknown) => typeof url === 'string' && url.trim())
       : [];
 
     const resource = await Resource.create({

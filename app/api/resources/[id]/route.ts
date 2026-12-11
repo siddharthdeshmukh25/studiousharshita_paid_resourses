@@ -82,11 +82,8 @@ export async function PUT(
           { status: 400 }
         );
       }
-    } else if (!body.images || !Array.isArray(body.images) || body.images.length === 0 || body.images.length > 10) {
-      return NextResponse.json(
-        { error: 'Invalid images array (must have 1-10 images)' },
-        { status: 400 }
-      );
+    } else if (!body.images || !Array.isArray(body.images) || body.images.length === 0) {
+      return NextResponse.json({ error: 'Please add at least one image.' }, { status: 400 });
     }
 
     // Bundles: optional child list. A non-bundle still needs its delivery link.
@@ -140,7 +137,7 @@ export async function PUT(
     }
 
     const safeImages = Array.isArray(body.images)
-      ? body.images.filter((url: unknown) => typeof url === 'string' && url.trim()).slice(0, 10)
+      ? body.images.filter((url: unknown) => typeof url === 'string' && url.trim())
       : [];
 
     const resource = await Resource.findByIdAndUpdate(
