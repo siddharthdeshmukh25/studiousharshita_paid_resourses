@@ -26,21 +26,6 @@ Studious Harshita helps students across India study smarter with free and premiu
 
 This project includes the `.freebuff/` workspace metadata directory used by Freebuff. Keep it in the project workspace; it is not part of the public website build.
 
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
-The app runs locally at [http://localhost:3000](http://localhost:3000) by default.
-
-## Available scripts
-
-- `npm run dev` — start the Next.js development server
-- `npm run build` — create a production build
-- `npm run start` — serve the production build
-- `npm run lint` — run ESLint
 
 ## Environment configuration
 
