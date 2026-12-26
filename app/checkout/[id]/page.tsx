@@ -121,19 +121,29 @@ function CheckoutPageContent() {
   }, [resource, usdBreakdown.total]);
 
   useEffect(() => {
+    if (!params.id) return;
+    // Clear the previous resource first so the page and the WhatsApp message
+    // never show the old item when moving between checkouts.
+    let cancelled = false;
     const fetchResource = async () => {
       try {
-        const response = await fetch(`/api/resources/${params.id}`);
+        setResource(null);
+        setError(null);
+        setLoading(true);
+        setPaymentError(null);
+        const response = await fetch(`/api/resources/${params.id}`, { cache: 'no-store' });
         const data = await response.json();
+        if (cancelled) return;
         if (!response.ok) throw new Error(data.error || 'Failed to load resource');
         setResource(data.resource);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load resource');
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load resource');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-    if (params.id) fetchResource();
+    fetchResource();
+    return () => { cancelled = true; };
   }, [params.id]);
 
   const validateCoupon = async (code?: string) => {
