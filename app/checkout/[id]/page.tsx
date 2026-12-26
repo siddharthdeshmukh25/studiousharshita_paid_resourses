@@ -448,6 +448,15 @@ function CheckoutPageContent() {
                   <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
                     <p className="font-semibold mb-1">Payment Notice</p>
                     <p className="text-red-600">{paymentError}</p>
+                    <a
+                      href={waLink || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1EBE5A]"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      DM on WhatsApp
+                    </a>
                   </div>
                 )}
 

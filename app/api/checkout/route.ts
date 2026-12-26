@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
     if (isInternational) {
       if (settings.paypal?.internationalEnabled !== true) {
         return NextResponse.json(
-          { error: 'International payments are paused for 4–5 days. Please DM us on WhatsApp to buy this resource.' },
+          { error: 'Payment is not available today. Please use manual buying — DM us on WhatsApp.' },
           { status: 503 }
         );
       }
@@ -180,9 +180,10 @@ export async function POST(request: NextRequest) {
           cancelUrl: `${request.nextUrl.origin}/resource/${resource._id}`,
         });
       } catch (error) {
+        // Log the real PayPal reason on the server; show buyers a simple notice.
         console.error('PayPal order creation failed:', error);
         return NextResponse.json(
-          { error: error instanceof Error ? error.message : 'PayPal could not create the payment order.' },
+          { error: 'Payment is not available today. Please use manual buying — DM us on WhatsApp.' },
           { status: 502 }
         );
       }
