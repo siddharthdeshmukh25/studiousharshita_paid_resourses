@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
         razorpay: { keyId: '', keySecret: '', webhookSecret: '' },
         payu: { key: '', salt: '' },
         cashfree: { clientId: '', clientSecret: '', webhookSecret: '' },
-        paypal: { clientId: '', clientSecret: '', environment: 'sandbox' },
+        paypal: { clientId: '', clientSecret: '', environment: 'sandbox', internationalEnabled: false },
       });
     }
 
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
         clientId: settings.paypal?.clientId || '',
         hasSecret: !!settings.paypal?.clientSecret,
         environment: settings.paypal?.environment || 'sandbox',
+        internationalEnabled: settings.paypal?.internationalEnabled === true,
       },
     };
 
@@ -87,6 +88,7 @@ export async function PUT(request: NextRequest) {
           clientId: body.paypal?.clientId || '',
           clientSecret: body.paypal?.clientSecret || '',
           environment: body.paypal?.environment === 'production' ? 'production' : 'sandbox',
+          internationalEnabled: body.paypal?.internationalEnabled === true,
         },
       });
     } else {
@@ -132,11 +134,14 @@ export async function PUT(request: NextRequest) {
       // for international USD payments, so switching the ₹ gateway must not
       // wipe these credentials.
       if (body.paypal) {
-        settings.paypal = settings.paypal || { clientId: '', clientSecret: '', environment: 'sandbox' };
+        settings.paypal = settings.paypal || { clientId: '', clientSecret: '', environment: 'sandbox', internationalEnabled: false };
         settings.paypal.clientId = body.paypal.clientId || settings.paypal.clientId || '';
         settings.paypal.clientSecret = body.paypal.clientSecret || settings.paypal.clientSecret || '';
         if (body.paypal.environment === 'production' || body.paypal.environment === 'sandbox') {
           settings.paypal.environment = body.paypal.environment;
+        }
+        if (typeof body.paypal.internationalEnabled === 'boolean') {
+          settings.paypal.internationalEnabled = body.paypal.internationalEnabled;
         }
       }
 

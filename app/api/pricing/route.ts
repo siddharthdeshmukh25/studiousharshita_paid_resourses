@@ -33,16 +33,18 @@ export async function GET(request: NextRequest) {
   // Which gateway the ₹ button will open, so the pay button can show the right
   // brand (Razorpay / Cashfree / PayU). International visitors always use PayPal.
   let gateway = 'razorpay';
+  let internationalEnabled = false;
   try {
     await connectDB();
-    const settings = await PaymentSettings.findOne().select('gateway').lean();
+    const settings = await PaymentSettings.findOne().select('gateway paypal.internationalEnabled').lean();
     if (settings?.gateway) gateway = settings.gateway;
+    internationalEnabled = settings?.paypal?.internationalEnabled === true;
   } catch {
-    /* keep the default brand */
+    /* keep the defaults */
   }
 
   return NextResponse.json(
-    { currency, country, pricing, gateway: currency === 'USD' ? 'paypal' : gateway },
+    { currency, country, pricing, gateway: currency === 'USD' ? 'paypal' : gateway, internationalEnabled },
     { headers: { 'Cache-Control': 'no-store' } }
   );
 }

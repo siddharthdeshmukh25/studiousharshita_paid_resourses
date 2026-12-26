@@ -80,7 +80,9 @@ function CheckoutPageContent() {
   const [couponsLoading, setCouponsLoading] = useState(false);
   const { toast } = useToast();
   // ₹ inside India, $ (with tax + fees) everywhere else.
-  const { isInternational, config, usdPrice, total, gateway } = useCurrency();
+  const { isInternational, internationalEnabled, config, usdPrice, total, gateway } = useCurrency();
+  // Admin toggle is off → show the pause notice instead of the PayPal button.
+  const internationalPaused = isInternational && !internationalEnabled;
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -414,7 +416,7 @@ function CheckoutPageContent() {
                   <Lock className="h-5 w-5 text-[var(--accent)]" />
                   Payment method
                 </h2>
-                {isInternational ? (
+                {internationalPaused ? (
                   <div className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 dark:border-amber-500/40 dark:bg-amber-500/10">
                     <p className="flex items-center gap-2 text-base font-semibold text-amber-900 dark:text-amber-200">
                       <AlertTriangle className="h-5 w-5 flex-shrink-0" />
@@ -434,7 +436,9 @@ function CheckoutPageContent() {
                         Secure online payment <GatewayBadge gateway={gateway} />
                       </p>
                       <p className="text-sm text-[#6B6257]">
-                        UPI, cards, net banking & wallets — processed securely by the gateway shown above.
+                        {isInternational
+                          ? 'Pay in USD with your PayPal balance or card — tax and fees already included above.'
+                          : 'UPI, cards, net banking & wallets — processed securely by the gateway shown above.'}
                       </p>
                     </div>
                   </div>
@@ -455,7 +459,7 @@ function CheckoutPageContent() {
                     <LifeBuoy className="h-4 w-4" />
                     Need help?
                   </button>
-                  {isInternational ? (
+                  {internationalPaused ? (
                     <a
                       href={waLink || '#'}
                       target="_blank"
@@ -479,7 +483,7 @@ function CheckoutPageContent() {
                       ) : (
                         <>
                           <GatewayBadge gateway={gateway} />
-                          <span>Pay {formatPrice(finalAmount)}</span>
+                          <span>Pay {isInternational ? formatUsd(usdBreakdown.total) : formatPrice(finalAmount)}</span>
                         </>
                       )}
                     </button>
@@ -556,7 +560,9 @@ function CheckoutPageContent() {
                             <p className="text-sm text-[#6B6257] flex items-center gap-2 justify-center">
                 {isInternational ? <Globe className="h-4 w-4" /> : <IndianRupee className="h-4 w-4" />}
                 {isInternational
-                  ? 'Prices shown in USD ($), including tax and fees. International checkout is paused — DM on WhatsApp to buy.'
+                  ? internationalEnabled
+                    ? 'Prices shown in USD ($), charged through PayPal. Tax and fees are listed above.'
+                    : 'Prices shown in USD ($), including tax and fees. International checkout is paused — DM on WhatsApp to buy.'
                   : 'Prices shown in INR (₹). Taxes included where applicable.'}
               </p>
             </div>

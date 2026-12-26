@@ -22,6 +22,8 @@ export interface IPaymentSettings extends Document {
     clientId: string;
     clientSecret: string;
     environment: 'sandbox' | 'production';
+    /** When false, international checkout shows the "paused" notice instead of PayPal. */
+    internationalEnabled: boolean;
   };
   updatedAt: Date;
 }
@@ -55,6 +57,7 @@ const PaymentSettingsSchema = new Schema<IPaymentSettings>({
     clientId: { type: String, default: '' },
     clientSecret: { type: String, default: '' },
     environment: { type: String, enum: ['sandbox', 'production'], default: 'sandbox' },
+    internationalEnabled: { type: Boolean, default: false },
   },
   updatedAt: { type: Date, default: Date.now },
 });

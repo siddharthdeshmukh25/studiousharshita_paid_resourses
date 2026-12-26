@@ -12,7 +12,7 @@ type PaymentSettings = {
   razorpay?: { keyId?: string; keySecret?: string; hasSecret?: boolean }; 
   payu?: { key?: string; salt?: string; hasSalt?: boolean }; 
   cashfree?: { clientId?: string; clientSecret?: string; hasSecret?: boolean };
-  paypal?: { clientId?: string; clientSecret?: string; hasSecret?: boolean; environment?: 'sandbox' | 'production' };
+  paypal?: { clientId?: string; clientSecret?: string; hasSecret?: boolean; environment?: 'sandbox' | 'production'; internationalEnabled?: boolean };
 };
 
 /** USD pricing used for every visitor outside India. */
@@ -480,6 +480,41 @@ export default function SettingsPage() {
                           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">PayPal (international USD payments)</p>
                           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             Visitors outside India always pay in USD through PayPal — the ₹ gateway above is only used inside India.
+                          </p>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium mb-2">Accept international payments?</label>
+                          <div className="grid grid-cols-2 gap-2 sm:max-w-xs">
+                            {([
+                              { label: 'Yes', value: true },
+                              { label: 'No', value: false },
+                            ] as const).map(option => {
+                              const active = (settings.paypal?.internationalEnabled === true) === option.value;
+                              return (
+                                <button
+                                  key={option.label}
+                                  type="button"
+                                  onClick={() =>
+                                    setSettings({
+                                      ...settings,
+                                      paypal: { ...settings.paypal, internationalEnabled: option.value },
+                                    })
+                                  }
+                                  className={`rounded-md border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                                    active
+                                      ? option.value
+                                        ? 'border-green-500 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                                        : 'border-red-400 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                                      : 'border-slate-200 dark:border-gray-700 hover:border-slate-300 dark:hover:border-gray-600'
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                            Yes: buyers outside India pay through PayPal with the credentials below. No: checkout shows a notice that international payments are paused for 4–5 days, with a WhatsApp DM button.
                           </p>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">

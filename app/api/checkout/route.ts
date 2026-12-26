@@ -138,6 +138,12 @@ export async function POST(request: NextRequest) {
     const isInternational = Boolean(country && country !== 'IN');
 
     if (isInternational) {
+      if (settings.paypal?.internationalEnabled !== true) {
+        return NextResponse.json(
+          { error: 'International payments are paused for 4–5 days. Please DM us on WhatsApp to buy this resource.' },
+          { status: 503 }
+        );
+      }
       const pricing = await getPricingConfig();
       if (!paypalConfigured(settings.paypal)) {
         return NextResponse.json(
