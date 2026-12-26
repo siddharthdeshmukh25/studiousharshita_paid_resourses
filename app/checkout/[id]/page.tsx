@@ -22,6 +22,8 @@ import {
   Store,
   Ticket,
   X,
+  AlertTriangle,
+  MessageCircle,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import GatewayBadge from '@/components/payment/GatewayBadge';
@@ -82,6 +84,7 @@ function CheckoutPageContent() {
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [waLink, setWaLink] = useState('');
 
   const resourceAmount =
     resource && resource.discount && resource.discount > 0
@@ -100,6 +103,20 @@ function CheckoutPageContent() {
     : baseUsd;
   const finalUsd = couponDiscount ? round2(discountedUsd * (1 - couponDiscount / 100)) : discountedUsd;
   const usdBreakdown = total(finalUsd);
+
+  // International buyers currently cannot pay online — send them to WhatsApp with the order details.
+  useEffect(() => {
+    if (!resource) return;
+    const resourceLink = `${window.location.origin}/resource/${resource._id}`;
+    const message = [
+      'Hey Harshita, I want to buy this resource. Please send me PayPal QR / mail.',
+      '',
+      `Resource: ${resource.title}`,
+      `Link: ${resourceLink}`,
+      `Price: ${formatUsd(usdBreakdown.total)} (tax and fees included)`,
+    ].join('\n');
+    setWaLink(`https://wa.me/919512215337?text=${encodeURIComponent(message)}`);
+  }, [resource, usdBreakdown.total]);
 
   useEffect(() => {
     const fetchResource = async () => {
@@ -397,21 +414,31 @@ function CheckoutPageContent() {
                   <Lock className="h-5 w-5 text-[var(--accent)]" />
                   Payment method
                 </h2>
-                <div className="flex items-center gap-4 rounded-xl border border-[var(--line)] bg-[var(--background)] px-5 py-4">
-                  <div className="grid h-12 w-12 place-items-center rounded-full bg-[var(--accent)] text-white flex-shrink-0">
-                    <Shield className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-[#1A1A1A]">
-                      Secure online payment <GatewayBadge gateway={gateway} />
+                {isInternational ? (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 dark:border-amber-500/40 dark:bg-amber-500/10">
+                    <p className="flex items-center gap-2 text-base font-semibold text-amber-900 dark:text-amber-200">
+                      <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+                      International payments are paused for 4–5 days
                     </p>
-                    <p className="text-sm text-[#6B6257]">
-                      {isInternational
-                        ? 'Pay in USD with your PayPal balance or card — tax and fees already included above.'
-                        : 'UPI, cards, net banking & wallets — processed securely by the gateway shown above.'}
+                    <p className="mt-1 text-sm leading-relaxed text-amber-900 dark:text-amber-100">
+                      The international payment gateway has a technical problem. It will be on again in 4–5 days. Till then, DM us on WhatsApp to buy this resource. We will send you the PayPal QR / payment mail.
                     </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex items-center gap-4 rounded-xl border border-[var(--line)] bg-[var(--background)] px-5 py-4">
+                    <div className="grid h-12 w-12 place-items-center rounded-full bg-[var(--accent)] text-white flex-shrink-0">
+                      <Shield className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-[#1A1A1A]">
+                        Secure online payment <GatewayBadge gateway={gateway} />
+                      </p>
+                      <p className="text-sm text-[#6B6257]">
+                        UPI, cards, net banking & wallets — processed securely by the gateway shown above.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {paymentError && (
                   <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
@@ -428,23 +455,35 @@ function CheckoutPageContent() {
                     <LifeBuoy className="h-4 w-4" />
                     Need help?
                   </button>
-                  <button
-                    onClick={handleCheckout}
-                    disabled={checkoutLoading}
-                    className="bg-[var(--accent)] text-white py-3 px-6 rounded-xl text-base font-semibold flex items-center justify-center gap-2 transition-colors hover:bg-[var(--accent-deep)] disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {checkoutLoading ? (
-                      <>
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                        <span>Processing…</span>
-                      </>
-                    ) : (
-                      <>
-                        <GatewayBadge gateway={gateway} />
-                        <span>Pay {isInternational ? formatUsd(usdBreakdown.total) : formatPrice(finalAmount)}</span>
-                      </>
-                    )}
-                  </button>
+                  {isInternational ? (
+                    <a
+                      href={waLink || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-[#25D366] text-white py-3 px-6 rounded-xl text-base font-semibold flex items-center justify-center gap-2 transition-colors hover:bg-[#1EBE5A]"
+                    >
+                      <MessageCircle className="h-5 w-5" />
+                      <span>DM for resource</span>
+                    </a>
+                  ) : (
+                    <button
+                      onClick={handleCheckout}
+                      disabled={checkoutLoading}
+                      className="bg-[var(--accent)] text-white py-3 px-6 rounded-xl text-base font-semibold flex items-center justify-center gap-2 transition-colors hover:bg-[var(--accent-deep)] disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {checkoutLoading ? (
+                        <>
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <span>Processing…</span>
+                        </>
+                      ) : (
+                        <>
+                          <GatewayBadge gateway={gateway} />
+                          <span>Pay {formatPrice(finalAmount)}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
 
                 <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-[#6B6257]">
@@ -517,7 +556,7 @@ function CheckoutPageContent() {
                             <p className="text-sm text-[#6B6257] flex items-center gap-2 justify-center">
                 {isInternational ? <Globe className="h-4 w-4" /> : <IndianRupee className="h-4 w-4" />}
                 {isInternational
-                  ? 'Prices shown in USD ($), charged through PayPal. Tax and fees are listed above.'
+                  ? 'Prices shown in USD ($), including tax and fees. International checkout is paused — DM on WhatsApp to buy.'
                   : 'Prices shown in INR (₹). Taxes included where applicable.'}
               </p>
             </div>
