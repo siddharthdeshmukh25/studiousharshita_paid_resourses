@@ -162,15 +162,24 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const paypalOrder = await createPaypalOrder({
-        settings: settings.paypal,
-        amountUsd: totals.total,
-        description: `Purchase: ${resource.title}`,
-        invoiceId: orderId,
-        customId: `${user._id}:${resource._id}`,
-        returnUrl: `${request.nextUrl.origin}/payment/return?order_id=${encodeURIComponent(orderId)}`,
-        cancelUrl: `${request.nextUrl.origin}/resource/${resource._id}`,
-      });
+      let paypalOrder;
+      try {
+        paypalOrder = await createPaypalOrder({
+          settings: settings.paypal,
+          amountUsd: totals.total,
+          description: `Purchase: ${resource.title}`,
+          invoiceId: orderId,
+          customId: `${user._id}:${resource._id}`,
+          returnUrl: `${request.nextUrl.origin}/payment/return?order_id=${encodeURIComponent(orderId)}`,
+          cancelUrl: `${request.nextUrl.origin}/resource/${resource._id}`,
+        });
+      } catch (error) {
+        console.error('PayPal order creation failed:', error);
+        return NextResponse.json(
+          { error: error instanceof Error ? error.message : 'PayPal could not create the payment order.' },
+          { status: 502 }
+        );
+      }
 
       await recordReferralSale({
         referralCode: request.cookies.get(REFERRAL_COOKIE)?.value,

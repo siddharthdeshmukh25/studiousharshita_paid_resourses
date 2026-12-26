@@ -94,11 +94,21 @@ export async function createPaypalOrder(params: {
   const data = (await response.json()) as {
     id?: string;
     message?: string;
+    details?: { issue?: string; description?: string }[];
     links?: { rel?: string; href?: string }[];
   };
 
   if (!response.ok || !data.id) {
-    throw new Error(data.message || 'PayPal could not create the payment order.');
+    // PayPal puts the real reason in details[0] (for example
+    // PAYEE_ACCOUNT_RESTRICTED), so show that instead of the generic message.
+    const detail = data.details?.[0];
+    const reason = detail?.description || detail?.issue || data.message;
+    if (detail?.issue === 'PAYEE_ACCOUNT_RESTRICTED') {
+      throw new Error(
+        'PayPal blocked this payment because your PayPal merchant account is restricted. Please check the Resolution Center in your PayPal account.'
+      );
+    }
+    throw new Error(reason || 'PayPal could not create the payment order.');
   }
 
   const approvalUrl =
