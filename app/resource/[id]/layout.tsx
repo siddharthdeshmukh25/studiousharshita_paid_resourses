@@ -53,7 +53,8 @@ const getResourceSeoData = cache(async (id: string): Promise<ResourceSeoData | n
   try {
     await connectDB();
 
-    const resource = await Resource.findById(id)
+    // Drafts and deleted resources must never appear in public metadata.
+    const resource = await Resource.findOne({ _id: id, deletedAt: null, status: { $ne: 'draft' } })
       .select('title description images thumbnailUrl price category')
       .lean<{
         _id: { toString(): string };

@@ -14,6 +14,10 @@ export async function GET(request: NextRequest) {
     const isAdmin = await hasAdminSession(request);
 
     const { searchParams } = new URL(request.url);
+    // Drafts and delivery links are returned only when the admin panel asks for
+    // them explicitly (scope=admin). Public pages never pass it, even when the
+    // admin cookie is present in the same browser.
+    const adminScope = searchParams.get('scope') === 'admin' && isAdmin;
     const category = searchParams.get('category');
     const search = searchParams.get('search');
     const access = searchParams.get('access');
@@ -24,9 +28,9 @@ export async function GET(request: NextRequest) {
     console.log('API Request - Category:', category, 'Search:', search, 'Sort:', sort);
 
     // Deleted resources live in the recycle bin and drafts stay private. The
-    // admin panel can see both; public visitors only see live resources.
+    // admin panel can see drafts; public visitors only see live resources.
     let query: Record<string, unknown> = { deletedAt: null };
-    if (!isAdmin) {
+    if (!adminScope) {
       query.status = { $ne: 'draft' };
     }
     
@@ -101,7 +105,7 @@ export async function GET(request: NextRequest) {
           : 0;
         
         const resourceJson: any = resource.toJSON();
-        if (!isAdmin) {
+        if (!adminScope) {
           delete resourceJson.linkUrl;
           delete resourceJson.linkType;
         }

@@ -37,7 +37,7 @@ export async function GET(
 
     // Get resource details
     const resource = await Resource.findById(id);
-    if (!resource) {
+    if (!resource || resource.status === 'draft' || resource.deletedAt) {
       return NextResponse.json(
         { error: 'Resource not found' },
         { status: 404 }

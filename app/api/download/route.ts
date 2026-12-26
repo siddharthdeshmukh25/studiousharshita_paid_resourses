@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
     // Get resource details
     const resource = await Resource.findById(resourceId);
-    if (!resource) {
+    if (!resource || resource.status === 'draft' || resource.deletedAt) {
       return NextResponse.json(
         { error: 'Resource not found' },
         { status: 404 }

@@ -21,7 +21,9 @@ export async function GET(
       );
     }
 
-    const isAdminViewer = await hasAdminSession(request);
+    // Drafts are returned only when the admin panel asks for them explicitly
+    // (scope=admin), never on public pages that share the admin cookie.
+    const isAdminViewer = request.nextUrl.searchParams.get('scope') === 'admin' && (await hasAdminSession(request));
     // Drafts and resources in the recycle bin are private to the admin panel.
     if (!isAdminViewer && (resource.status === 'draft' || resource.deletedAt)) {
       return NextResponse.json(

@@ -124,7 +124,7 @@ function ResourcesPageContent() {
     const fetchData = async () => {
       try {
         const [resourcesRes, categoriesRes, analyticsRes] = await Promise.all([
-          fetch('/api/resources'),
+          fetch('/api/resources?scope=admin'),
           fetch('/api/categories'),
           fetch('/api/admin/resources/analytics'),
         ]);
